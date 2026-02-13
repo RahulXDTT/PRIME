@@ -35,7 +35,7 @@ def chat(
     model: str = typer.Option("qwen2.5:3b", help="Ollama model to use"),
 ):
     """Interactive chat with PRIME (requires Ollama running locally)."""
-    from prime.llm.ollama_client import ollama_chat, OllamaError
+    from prime.llm.ollama_client import ollama_chat_stream, OllamaError
     from prime.llm.prompt_builder import load_skills, build_system_prompt
     from prime.agent.guardrails import evaluate_user_prompt, ensure_disclaimer
     
@@ -80,14 +80,22 @@ Always cite sources when possible and include a disclaimer."""
         messages.append({"role": "user", "content": user_input})
         
         try:
-            with console.status("[cyan]Thinking...[/]", spinner="dots"):
-                response = ollama_chat(messages, model=model)
+            console.print("[bold blue]PRIME:[/] ", end="")
+            full_response = ""
+            for token in ollama_chat_stream(messages, model=model):
+                console.print(token, end="", highlight=False)
+                full_response += token
+            console.print()  # newline after streaming finishes
+            
+            if not full_response.strip():
+                console.print("[red]Error: Empty response from model.[/]")
+                messages.pop()
+                continue
             
             # Ensure disclaimer
-            response = ensure_disclaimer(response)
+            full_response = ensure_disclaimer(full_response)
             
-            messages.append({"role": "assistant", "content": response})
-            console.print(f"[bold blue]PRIME:[/] {response}")
+            messages.append({"role": "assistant", "content": full_response})
             console.print()
             
         except OllamaError as e:
