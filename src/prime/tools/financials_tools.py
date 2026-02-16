@@ -16,6 +16,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 import csv
 
+from prime.core.logging import get_logger
+from prime.core.schemas import validate_financials, validate_ratios
+
+log = get_logger("financials")
+
 
 # ============================================================================
 # Data Classes
@@ -178,15 +183,40 @@ YEAR_PATTERNS = [
 ]
 
 
+def _normalize_year_str(raw: str) -> str:
+    """
+    Normalize a year/period string to "FY YYYY" when possible.
+
+    Examples:
+        "31 DECEMBER 2022" -> "FY 2022"
+        "31December2022"   -> "FY 2022"
+        "FY 2022"          -> "FY 2022"
+        "2021-22"          -> "2021-22"  (range stays)
+        "2022"             -> "FY 2022"
+    """
+    s = raw.strip()
+    # Already FY format
+    if re.match(r"^FY\s*\d{2,4}$", s, re.I):
+        return s
+    # Range format stays as-is
+    if re.match(r"^20\d{2}[-–]\d{2}$", s):
+        return s
+    # Date-based: "31 December 2022", "31December2022", "As at 31 Dec 2022"
+    m = re.search(r"(20\d{2})", s)
+    if m and re.search(r"(?:31|30|As\s*at|Year\s*ended|Dec|Mar|Jan)", s, re.I):
+        return f"FY {m.group(1)}"
+    # Bare 4-digit year
+    if re.match(r"^\d{4}$", s):
+        return f"FY {s}"
+    return s
+
+
 def extract_years_from_text(text: str) -> List[str]:
-    """Extract year/period labels from text."""
-    years = []
+    """Extract year/period labels from text, normalized to FY format."""
+    years: List[str] = []
     for pattern in YEAR_PATTERNS:
         for match in pattern.finditer(text):
-            year_str = match.group(0).strip()
-            # Normalize: "2021-22" stays, "FY 2022" stays, "2022" becomes "FY 2022"
-            if re.match(r"^\d{4}$", year_str):
-                year_str = f"FY {year_str}"
+            year_str = _normalize_year_str(match.group(0).strip())
             if year_str not in years:
                 years.append(year_str)
     return years
@@ -194,8 +224,9 @@ def extract_years_from_text(text: str) -> List[str]:
 
 def normalize_period(period: str) -> str:
     """Normalize period string for comparison."""
-    p = period.strip().upper()
-    # Remove common prefixes
+    p = _normalize_year_str(period)
+    p = p.strip().upper()
+    # Remove common prefixes as extra cleanup
     p = re.sub(r"^(AS\s*AT|FOR\s*THE\s*YEAR\s*ENDED?|YEAR\s*ENDED?)\s*", "", p, flags=re.I)
     p = p.strip()
     return p
@@ -313,20 +344,26 @@ LINE_ITEM_PATTERNS = {
     "total_assets": [
         re.compile(r"^total\s*assets|^totalassets", re.I),
         re.compile(r"^total\s*equity\s*and\s*liabilities|^totalequityandliabilities", re.I),
+        re.compile(r"total\s*equity\s*and\s*liabilities", re.I),
+        re.compile(r"total\s*assets", re.I),
     ],
     "total_equity": [
-        re.compile(r"^total\s*equity|^totalequity", re.I),
+        re.compile(r"^total\s*equity(?!\s*and\s*liabilit)|^totalequity(?!andliabilit)", re.I),
         re.compile(r"^shareholders?\s*funds?|^shareholdersfunds?", re.I),
+        re.compile(r"total\s*equity(?!\s*and\s*liabilit)", re.I),
     ],
     "total_borrowings": [
         re.compile(r"^total\s*(?:debt|borrowings?)|^totaldebt|^totalborrowings?", re.I),
         re.compile(r"^borrowings$", re.I),
+        re.compile(r"total\s*borrowings|total\s*debt", re.I),
     ],
     "current_assets": [
         re.compile(r"^(?:total\s*)?current\s*assets|^currentassets", re.I),
+        re.compile(r"total\s*current\s*assets", re.I),
     ],
     "current_liabilities": [
         re.compile(r"^(?:total\s*)?current\s*liabilities|^currentliabilities", re.I),
+        re.compile(r"total\s*current\s*liabilities", re.I),
     ],
 }
 
@@ -350,7 +387,8 @@ def read_csv_safe(path: Path) -> List[List[str]]:
         with open(path, "r", encoding="utf-8", errors="replace") as f:
             lines = f.readlines()
             return [line.strip().split(",") for line in lines if line.strip()]
-    except Exception:
+    except Exception as exc:
+        log.warning("Failed to read CSV %s: %s", path, exc)
         return []
 
 
@@ -563,6 +601,166 @@ def compute_ratios(financials: FinancialsResult) -> RatiosResult:
 
 
 # ============================================================================
+# Text-Blob Fallback Extraction (for malformed single-cell CSVs)
+# ============================================================================
+
+# Patterns to find "label followed by number(s)" in blob text
+_BLOB_LINE_PATTERNS: Dict[str, List[re.Pattern]] = {
+    "total_assets": [
+        re.compile(r"Total\s*Assets?\s+[\d,]+\.?\d*\s+([\d,]+\.?\d*)", re.I),
+        re.compile(r"Total\s*Assets?\s+([\d,]+\.?\d*)", re.I),
+    ],
+    "total_equity": [
+        re.compile(r"Total\s*Equity\s+[\d,]+\.?\d*\s+([\d,]+\.?\d*)", re.I),
+        re.compile(r"Total\s*Equity\s+([\d,]+\.?\d*)", re.I),
+    ],
+    "total_borrowings": [
+        re.compile(r"Total\s*(?:Borrowings?|Debt)\s+[\d,]+\.?\d*\s+([\d,]+\.?\d*)", re.I),
+        re.compile(r"Total\s*(?:Borrowings?|Debt)\s+([\d,]+\.?\d*)", re.I),
+    ],
+    "current_assets": [
+        re.compile(r"(?<![a-zA-Z\-])(?:Total\s*)?Current\s*Assets?\s+[\d,]+\.?\d*\s+([\d,]+\.?\d*)", re.I),
+        re.compile(r"(?<![a-zA-Z\-])(?:Total\s*)?Current\s*Assets?\s+([\d,]+\.?\d*)", re.I),
+    ],
+    "current_liabilities": [
+        re.compile(r"(?<![a-zA-Z\-])(?:Total\s*)?Current\s*Liabilities?\s+[\d,]+\.?\d*\s+([\d,]+\.?\d*)", re.I),
+        re.compile(r"(?<![a-zA-Z\-])(?:Total\s*)?Current\s*Liabilities?\s+([\d,]+\.?\d*)", re.I),
+    ],
+    "revenue_from_operations": [
+        re.compile(r"Revenue\s*from\s*Operations?\s+[\d,]+\.?\d*\s+([\d,]+\.?\d*)", re.I),
+        re.compile(r"Revenue\s*from\s*Operations?\s+([\d,]+\.?\d*)", re.I),
+    ],
+    "profit_before_tax": [
+        re.compile(r"Profit\s*before\s*(?:exceptional\s*items?\s*and\s*)?tax\s+[\d,]+\.?\d*\s+([\d,]+\.?\d*)", re.I),
+        re.compile(r"Profit\s*before\s*(?:exceptional\s*items?\s*and\s*)?tax\s+([\d,]+\.?\d*)", re.I),
+    ],
+    "profit_after_tax": [
+        re.compile(r"Profit\s*(?:after\s*tax|for\s*the\s*(?:year|period))\s+[\d,]+\.?\d*\s+([\d,]+\.?\d*)", re.I),
+        re.compile(r"Profit\s*(?:after\s*tax|for\s*the\s*(?:year|period))\s+([\d,]+\.?\d*)", re.I),
+    ],
+}
+
+
+def extract_from_text_blob(
+    text: str,
+    source_label: str,
+    source_page: int,
+    detected_unit: str,
+) -> Dict[str, Dict[str, ExtractedValue]]:
+    """
+    Extract financial data from blob-format text (single-cell CSVs or text.md).
+    Handles tables where pdfplumber failed to separate columns and all text
+    is concatenated into a single cell.
+
+    Returns: {period: {field_name: ExtractedValue}}
+    """
+    results: Dict[str, Dict[str, ExtractedValue]] = {}
+
+    local_unit, _ = detect_unit_from_text(text)
+    if local_unit == "unit_not_specified":
+        local_unit = detected_unit
+
+    # Detect periods/years from the blob
+    years = extract_years_from_text(text)
+    if not years:
+        return results
+
+    # For blob text, try to find each line item via regex
+    # The patterns capture one number, but we look ahead for a second number too
+    for field_name, patterns in _BLOB_LINE_PATTERNS.items():
+        for pattern in patterns:
+            m = pattern.search(text)
+            if not m:
+                continue
+
+            # Get all numbers from the full match and surrounding context
+            full_match = m.group(0)
+            # Also grab ~30 chars after the match for the second number
+            end_pos = m.end()
+            extended = text[m.start():min(end_pos + 40, len(text))]
+            numbers_in_context = re.findall(r"[\d,]+\.?\d*", extended)
+
+            # Filter out small numbers that are likely note references (e.g. "6", "16", "25")
+            # Balance sheet items in millions should be at least 100;
+            # use a higher threshold for BS fields vs P&L fields
+            bs_line_items = {"total_assets", "total_equity", "total_borrowings", "current_assets", "current_liabilities"}
+            min_val = 100 if field_name in bs_line_items else 10
+            significant_numbers = []
+            for n in numbers_in_context:
+                val, _ = parse_number(n)
+                if val is not None and val > min_val:
+                    significant_numbers.append(n)
+
+            # Assign numbers to periods in order: first number -> most recent year
+            for idx, num_str in enumerate(significant_numbers[:len(years)]):
+                period = years[idx]
+                val, raw_clean = parse_number(num_str)
+                if val is not None and val > 0:
+                    if period not in results:
+                        results[period] = {}
+                    if field_name not in results[period]:
+                        results[period][field_name] = ExtractedValue(
+                            value=val,
+                            raw_text=raw_clean,
+                            unit=local_unit,
+                            source_table=source_label,
+                            source_page=source_page,
+                            confidence=0.65 if idx == 0 else 0.6,
+                        )
+            break  # use first matching pattern
+
+    return results
+
+
+def extract_from_full_text(
+    text_path: Path,
+    detected_unit: str,
+) -> Dict[str, Dict[str, ExtractedValue]]:
+    """
+    Fallback extraction from the full text.md file.
+    Searches each page section for balance sheet line items.
+    """
+    if not text_path.exists():
+        return {}
+
+    content = text_path.read_text(encoding="utf-8", errors="replace")
+
+    # Split by page markers
+    pages = re.split(r"---\s*\n## Page (\d+)", content)
+    results: Dict[str, Dict[str, ExtractedValue]] = {}
+
+    # pages comes in pairs: [preamble, page_num, page_text, page_num, page_text, ...]
+    i = 1
+    while i < len(pages) - 1:
+        page_num = int(pages[i])
+        page_text = pages[i + 1]
+        i += 2
+
+        # Only look at pages that contain balance sheet keywords
+        lower = page_text.lower()
+        bs_hits = sum(1 for kw in BALANCE_SHEET_KEYWORDS if kw in lower)
+        if bs_hits < 2:
+            continue
+
+        page_results = extract_from_text_blob(
+            page_text.replace("\n", " "),
+            source_label=f"text.md (page {page_num})",
+            source_page=page_num,
+            detected_unit=detected_unit,
+        )
+
+        for period, fields in page_results.items():
+            if period not in results:
+                results[period] = {}
+            for field, value in fields.items():
+                existing = results[period].get(field)
+                if not existing or value.confidence > existing.confidence:
+                    results[period][field] = value
+
+    return results
+
+
+# ============================================================================
 # Main Entry Points
 # ============================================================================
 
@@ -589,6 +787,7 @@ def build_financials(
     
     # Detect dominant unit from text.md
     global_unit = "unit_not_specified"
+    text_content = ""
     if text_path.exists():
         text_content = text_path.read_text(encoding="utf-8", errors="replace")[:20000]
         global_unit, _ = detect_unit_from_text(text_content)
@@ -614,6 +813,14 @@ def build_financials(
         csv_path = tables_dir / table.filename
         extracted = extract_financials_from_table(csv_path, table, global_unit)
         
+        # If structured extraction yielded nothing from a balance sheet table,
+        # try text-blob fallback (handles single-cell malformed CSVs)
+        if not extracted and table.statement_type == "balance_sheet":
+            raw_text = csv_path.read_text(encoding="utf-8", errors="replace")
+            extracted = extract_from_text_blob(
+                raw_text, table.filename, table.page, global_unit
+            )
+        
         if extracted:
             tables_used.add(table.filename)
         
@@ -624,9 +831,91 @@ def build_financials(
                 existing = all_period_data[period].get(field)
                 if not existing or value.confidence > existing.confidence:
                     all_period_data[period][field] = value
+
+    # Fallback: always try text.md for any missing balance sheet fields.
+    # The text.md fallback is more reliable for total_assets / total_equity
+    # because many balance sheet CSVs are malformed single-cell blobs.
+    bs_fields = {"total_assets", "total_equity", "total_borrowings", "current_assets", "current_liabilities"}
+    critical_bs_fields = {"total_assets", "total_equity"}
+
+    # Determine which critical fields are still missing in the PRIMARY periods
+    # Primary periods = those that already have revenue or PAT (from P&L tables)
+    _pnl_indicators = {"revenue_from_operations", "profit_after_tax", "profit_before_tax", "total_income"}
+
+    def _primary_periods() -> list:
+        """Return periods that have at least one P&L indicator, sorted descending."""
+        result = [
+            p for p in all_period_data
+            if any(f in all_period_data[p] for f in _pnl_indicators)
+        ]
+        return sorted(result, reverse=True)[:2] if result else sorted(all_period_data.keys(), reverse=True)[:2]
+
+    def _missing_critical_bs() -> bool:
+        if not all_period_data:
+            return True
+        for p in _primary_periods():
+            for f in critical_bs_fields:
+                if f not in all_period_data[p]:
+                    return True
+        return False
+
+    if _missing_critical_bs() and text_path.exists():
+        log.info("Critical BS fields missing – running text.md fallback")
+        text_results = extract_from_full_text(text_path, global_unit)
+        for period, fields in text_results.items():
+            if period not in all_period_data:
+                all_period_data[period] = {}
+            for field, value in fields.items():
+                existing = all_period_data[period].get(field)
+                if not existing or value.confidence > existing.confidence:
+                    all_period_data[period][field] = value
+
+    # LLM fallback: if key balance sheet items are still missing, try LLM extraction
+    if _missing_critical_bs() and text_path.exists():
+        try:
+            from prime.llm.llm_extract import llm_extract_financials
+            log.info("Attempting LLM-assisted extraction for missing balance sheet items")
+            # Feed the most relevant balance sheet pages to the LLM
+            for table in bs_tables[:3]:
+                csv_path = tables_dir / table.filename
+                raw = csv_path.read_text(encoding="utf-8", errors="replace")
+                llm_results = llm_extract_financials(raw)
+                for period, fields in llm_results.items():
+                    norm_period = period
+                    # Try to match with existing periods
+                    if norm_period not in all_period_data:
+                        years = extract_years_from_text(period)
+                        if years:
+                            norm_period = years[0]
+                    if norm_period not in all_period_data:
+                        all_period_data[norm_period] = {}
+                    for field, value in fields.items():
+                        if value is not None and field not in all_period_data[norm_period]:
+                            all_period_data[norm_period][field] = ExtractedValue(
+                                value=value,
+                                raw_text=str(value),
+                                unit=global_unit,
+                                source_table=f"LLM:{table.filename}",
+                                source_page=table.page,
+                                confidence=0.5,  # lower confidence for LLM extraction
+                            )
+        except Exception as exc:
+            log.warning("LLM extraction fallback failed (non-critical): %s", exc)
     
-    # Build final result
-    periods = sorted(all_period_data.keys(), key=lambda p: p, reverse=True)
+    # Build final result — filter out spurious periods that have fewer than 2
+    # meaningful fields (e.g. a period with only "current_liabilities" from a
+    # stray text.md match is not useful)
+    _meaningful_fields = {
+        "revenue_from_operations", "profit_after_tax", "profit_before_tax",
+        "total_income", "total_assets", "total_equity",
+    }
+    periods = sorted(
+        [
+            p for p, fields in all_period_data.items()
+            if sum(1 for f in fields if f in _meaningful_fields) >= 2
+        ],
+        reverse=True,
+    )
     
     data: Dict[str, PeriodData] = {}
     for period in periods:
@@ -739,6 +1028,14 @@ def save_financials(
     }
     
     tables_index_dict = [asdict(t) for t in tables_index]
+    
+    # Validate with Pydantic before writing
+    try:
+        validate_financials(financials_dict)
+        validate_ratios(ratios_dict)
+        log.info("Financials and ratios passed schema validation")
+    except Exception as exc:
+        log.warning("Schema validation warning (data still saved): %s", exc)
     
     financials_path = extract_dir / "financials.json"
     ratios_path = extract_dir / "ratios.json"

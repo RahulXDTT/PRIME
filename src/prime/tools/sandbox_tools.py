@@ -6,6 +6,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from prime.core.logging import get_logger
+
+log = get_logger("sandbox")
+
 
 @dataclass(frozen=True)
 class SandboxResult:
@@ -21,7 +25,7 @@ class SandboxError(RuntimeError):
 def run_python_in_sandbox(
     code: str,
     workdir_host: str | Path = "data/outputs",
-    image: str = "dalal-sandbox:latest",
+    image: str = "prime-sandbox:latest",
     timeout_sec: int = 20,
     network_disabled: bool = True,
 ) -> SandboxResult:
@@ -50,8 +54,8 @@ def run_python_in_sandbox(
 
     # modest resource limits (tunable)
     cmd += [
-        "--cpus", os.getenv("DALAL_SANDBOX_CPUS", "1.0"),
-        "--memory", os.getenv("DALAL_SANDBOX_MEM", "512m"),
+        "--cpus", os.getenv("PRIME_SANDBOX_CPUS", "1.0"),
+        "--memory", os.getenv("PRIME_SANDBOX_MEM", "512m"),
         image,
         "python", "/work/_sandbox_run.py",
     ]
@@ -65,6 +69,8 @@ def run_python_in_sandbox(
         )
         return SandboxResult(exit_code=p.returncode, stdout=p.stdout, stderr=p.stderr)
     except subprocess.TimeoutExpired as e:
+        log.error("Sandbox timed out after %ds", timeout_sec)
         raise SandboxError(f"Sandbox timed out after {timeout_sec}s") from e
     except FileNotFoundError as e:
+        log.error("Docker not found")
         raise SandboxError("Docker not found. Is docker installed and running?") from e

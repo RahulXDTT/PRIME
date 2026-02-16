@@ -3,6 +3,10 @@ import os
 import requests
 from typing import Generator, List, Dict, Any, Optional
 
+from prime.core.logging import get_logger
+
+log = get_logger("ollama")
+
 DEFAULT_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 DEFAULT_MODEL = os.getenv("PRIME_MODEL", "qwen2.5:3b")
 
@@ -37,8 +41,10 @@ def ollama_chat(
         r.raise_for_status()
         data = r.json()
     except requests.RequestException as e:
+        log.error("Ollama request failed: %s", e)
         raise OllamaError(f"Ollama request failed: {e}") from e
     except ValueError as e:
+        log.error("Ollama returned invalid JSON")
         raise OllamaError("Ollama returned invalid JSON.") from e
 
     msg = data.get("message", {})

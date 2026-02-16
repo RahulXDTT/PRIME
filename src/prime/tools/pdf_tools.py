@@ -5,8 +5,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+import csv as csv_mod
 import fitz  # PyMuPDF
 import pdfplumber
+
+from prime.core.logging import get_logger
+
+log = get_logger("pdf_tools")
 
 
 @dataclass(frozen=True)
@@ -42,7 +47,8 @@ def extract_pdf_tables_pdfplumber(pdf_path: Path, tables_dir: Path) -> int:
         for page_idx, page in enumerate(pdf.pages, start=1):
             try:
                 tables = page.extract_tables()
-            except Exception:
+            except Exception as exc:
+                log.warning("Table extraction failed on page %d: %s", page_idx, exc)
                 tables = []
 
             for t_idx, table in enumerate(tables, start=1):
@@ -55,14 +61,12 @@ def extract_pdf_tables_pdfplumber(pdf_path: Path, tables_dir: Path) -> int:
                     continue
 
                 out_csv = tables_dir / f"page_{page_idx:03d}_table_{t_idx:02d}.csv"
-                # Write CSV safely
-                lines = []
-                for row in table:
-                    row = ["" if c is None else str(c).replace("\n", " ").strip() for c in row]
-                    # naive csv escaping
-                    esc = ['"'+c.replace('"', '""')+'"' if ("," in c or '"' in c) else c for c in row]
-                    lines.append(",".join(esc))
-                out_csv.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                # Write CSV using Python's csv module for proper escaping
+                with open(out_csv, "w", newline="", encoding="utf-8") as csvfile:
+                    writer = csv_mod.writer(csvfile)
+                    for row in table:
+                        cleaned = ["" if c is None else str(c).replace("\n", " ").strip() for c in row]
+                        writer.writerow(cleaned)
                 table_count += 1
 
     return table_count

@@ -18,4 +18,4 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt
 RUN useradd -m sandboxuser
 USER sandboxuser
 
-CMD ["python", "-c", "print('dalal-sandbox ready')"]
+CMD ["python", "-c", "print('prime-sandbox ready')"]

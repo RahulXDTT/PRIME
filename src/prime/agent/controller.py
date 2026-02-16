@@ -5,6 +5,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional, Dict, Any
 
+from prime.core.logging import get_logger
+
+log = get_logger("controller")
+
 from prime.agent.state import AgentState, PlanStep, StepType
 from prime.tools.pdf_tools import parse_pdf
 from prime.tools.sandbox_tools import run_python_in_sandbox, SandboxError
@@ -132,6 +136,7 @@ print(out.read_text())
         try:
             run_python_in_sandbox(code, workdir_host=state.extract_dir)
         except SandboxError as e:
+            log.error("Sandbox execution failed: %s", e)
             state.sandbox_metrics = {"error": str(e)}
 
     def _step_write_report(self, state: AgentState) -> None:

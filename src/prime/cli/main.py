@@ -10,8 +10,10 @@ from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn, TaskPr
 from prime.agent.controller import AgentController
 from prime.agent.state import AgentConfig, AgentInputs, AgentState
 from prime.cli.banner import print_banner
+from prime.core.logging import setup_logging
 from prime.tools.pdf_tools import parse_pdf
 
+setup_logging()
 console = Console()
 
 app = typer.Typer(
@@ -37,6 +39,7 @@ def chat(
     """Interactive chat with PRIME (requires Ollama running locally)."""
     from prime.llm.ollama_client import ollama_chat_stream, OllamaError
     from prime.llm.prompt_builder import load_skills, build_system_prompt
+    from prime.llm.skill_router import select_skill_files
     from prime.agent.guardrails import evaluate_user_prompt, ensure_disclaimer
     
     console.print("[bold cyan]PRIME Chat[/] - Type 'quit' or 'exit' to end")
@@ -52,8 +55,11 @@ You provide educational insights only.
 Always cite sources when possible and include a disclaimer."""
     
     skills_dir = Path("skills")
-    _, skills_text = load_skills(skills_dir)
-    system_prompt = build_system_prompt(base_system, skills_text)
+    
+    # Initial system prompt with core skills only
+    core_files = select_skill_files("")
+    _, initial_skills_text = load_skills(skills_dir, include_globs=[f"{f}" for f in core_files])
+    system_prompt = build_system_prompt(base_system, initial_skills_text)
     
     messages = [{"role": "system", "content": system_prompt}]
     
@@ -76,6 +82,12 @@ Always cite sources when possible and include a disclaimer."""
         if not decision.allowed:
             console.print(f"[yellow]⚠ {decision.refusal_message}[/]")
             continue
+        
+        # Route skills based on user query and rebuild system prompt
+        routed_files = select_skill_files(user_input)
+        _, routed_skills_text = load_skills(skills_dir, include_globs=[f"{f}" for f in routed_files])
+        routed_system_prompt = build_system_prompt(base_system, routed_skills_text)
+        messages[0] = {"role": "system", "content": routed_system_prompt}
         
         messages.append({"role": "user", "content": user_input})
         
