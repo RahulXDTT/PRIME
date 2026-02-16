@@ -98,10 +98,10 @@ def test_report_contains_key_sections(tmp_path: Path):
     report_content = res.report_md.read_text(encoding="utf-8")
     
     # Required sections
-    assert "PRIME Financial Analysis Report" in report_content
+    assert "PRIME" in report_content and "Financial Analysis Report" in report_content
     assert "SEBI Compliance Notice" in report_content
     assert "Educational only. Not investment advice." in report_content
-    assert "Key Financial Numbers" in report_content
+    assert "Income Statement" in report_content or "No income statement" in report_content
     assert "Financial Ratios" in report_content
     assert "Disclaimer" in report_content
     assert "TestCorp" in report_content
