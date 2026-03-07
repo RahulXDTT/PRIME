@@ -1,4 +1,4 @@
-from __future__ import annotations
+                                                                                                                                                                              from __future__ import annotations
 import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -12,18 +12,17 @@ log = get_logger("controller")
 from prime.agent.state import AgentState, PlanStep, StepType
 from prime.tools.pdf_tools import parse_pdf
 from prime.tools.sandbox_tools import run_python_in_sandbox, SandboxError
-from prime.tools.excel_tools import create_financial_model_workbook
+from prime.tools.excel_tools import create_financial_model_workbook                                                      
 from prime.tools.financials_tools import build_financials, save_financials, load_financials, load_ratios
-
-
+                                                                                                                                                               
+                                                                                       
 DISCLAIMER = "Educational only. Not investment advice."
-
-
+                           
 @dataclass(frozen=True)
 class AgentRunResult:
     extract_dir: Path
     report_md: Path
-    sandbox_metrics_json: Optional[Path] = None
+    sandbox_metrics_json: Optional[Path] = None                                      
     excel_xlsx: Optional[Path] = None
     financials_json: Optional[Path] = None
     ratios_json: Optional[Path] = None
