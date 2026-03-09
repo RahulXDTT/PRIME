@@ -170,7 +170,7 @@ export default function Home() {
 
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
             <a
-              href="https://github.com/yourorg/prime"
+              href="https://github.com/RahulXDTT/PRIME"
               target="_blank"
               rel="noopener noreferrer"
               className="ghost-button"
@@ -700,7 +700,7 @@ export default function Home() {
             >
               <div style={{ color: "#71717a", marginBottom: "4px" }}># Clone &amp; install</div>
               <div style={{ color: "#fff", whiteSpace: "nowrap" }}>
-                <span style={{ color: "#4ade80" }}>$</span> git clone https://github.com/yourorg/prime.git &amp;&amp; cd prime
+                <span style={{ color: "#4ade80" }}>$</span> git clone https://github.com/RahulXDTT/PRIME.git &amp;&amp; cd PRIME
               </div>
               <div style={{ color: "#fff" }}>
                 <span style={{ color: "#4ade80" }}>$</span> pip install -e .
@@ -891,7 +891,7 @@ export default function Home() {
             }}
           >
             <a
-              href="https://github.com/yourorg/prime"
+              href="https://github.com/RahulXDTT/PRIME"
               target="_blank"
               rel="noopener noreferrer"
               className="glow-button"
@@ -973,7 +973,7 @@ export default function Home() {
             <div style={{ display: "flex", alignItems: "center", gap: "12px", fontSize: "12px", color: "#71717a", flexWrap: "wrap", justifyContent: "center" }}>
               <span>MIT License</span>
               <span>·</span>
-              <a href="https://github.com/yourorg/prime" style={{ color: "#71717a", textDecoration: "none" }}>
+              <a href="https://github.com/RahulXDTT/PRIME" style={{ color: "#71717a", textDecoration: "none" }}>
                 GitHub
               </a>
               <span>·</span>
