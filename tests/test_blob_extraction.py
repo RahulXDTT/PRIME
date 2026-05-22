@@ -41,3 +41,28 @@ def test_empty_blob_returns_empty():
 def test_no_years_returns_empty():
     results = extract_from_text_blob("Total Assets 1000", "test.csv", 1, "₹")
     assert results == {}
+
+
+def test_cash_flow_blob_extracts_net_increase_and_cash_end():
+    blob = """STATEMENT OF CASH FLOWS FOR THE YEAR ENDED 31 DECEMBER 2022
+    (` in million)
+    Totalcashandcashequivalentsattheendoftheyear (as per Ind AS 7) 9,964.0 7,734.4
+    NETINCREASE/(DECREASE)INCASHANDCASHEQUIVALENTS 2,229.6 (17,043.0)
+    """
+    results = extract_from_text_blob(blob, "cashflow.csv", 57, "₹ M")
+
+    assert "FY 2022" in results
+    assert "FY 2021" in results
+
+    fy2022 = results["FY 2022"]
+    fy2021 = results["FY 2021"]
+
+    assert "net_increase_cash" in fy2022
+    assert "cash_end_period" in fy2022
+    assert fy2022["net_increase_cash"].value == 2229.6
+    assert fy2022["cash_end_period"].value == 9964.0
+
+    assert "net_increase_cash" in fy2021
+    assert "cash_end_period" in fy2021
+    assert fy2021["net_increase_cash"].value == -17043.0
+    assert fy2021["cash_end_period"].value == 7734.4

@@ -1,0 +1,13 @@
+\section{Conclusion}\label{sec:conclusion}
+
+PRIME demonstrates a practical architecture for offline-first financial-report intelligence. Its core contribution is not a novel neural model, but an integration pattern: deterministic PDF extraction, financial normalization, ratio computation, local LLM fallback, RAG-based Q\&A, plugin extensibility, sandboxed computation, and regulatory guardrails are joined through an explicit stateful pipeline. This design is well matched to annual-report analysis, where traceability and bounded behavior are central requirements.
+
+The repository evidence supports a strong architectural claim: PRIME is a modular, test-covered prototype for auditable financial-document processing. It does not yet support strong empirical claims about extraction accuracy across diverse reports. The next research step is therefore benchmark-driven evaluation, followed by stronger compliance logging, scalability improvements, and human verification workflows.
+
+\section*{Declarations}
+
+\textbf{Funding} Not specified.\\
+\textbf{Conflict of interest} The authors declare no conflict of interest for this manuscript draft.\\
+\textbf{Data availability} The analysis is based on the inspected PRIME repository and publicly accessible cited documentation and literature.\\
+\textbf{Code availability} PRIME source code availability statement to be completed by the authors before submission.\\
+\textbf{Author contributions} Rahul Samajpati: software implementation, repository preparation, manuscript draft. Dr. Divya Thakur: academic supervision, methodological guidance, manuscript review. These roles should be revised if the final contribution distribution differs.

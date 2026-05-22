@@ -1,0 +1,17 @@
+# PRIME — Streamlit Cloud deployment requirements
+# Core dependencies (mirrors pyproject.toml)
+typer
+rich
+pydantic
+requests
+pymupdf
+pdfplumber
+pandas
+numpy
+openpyxl
+
+# Dashboard
+streamlit
+
+# Install the prime package itself from the repo root
+-e .

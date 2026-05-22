@@ -1,0 +1,21 @@
+\section{Background and Scholarly Context}\label{sec:background}
+
+\subsection{Large language models and retrieval augmentation}
+
+Transformer architectures established attention-only sequence modelling as a practical foundation for modern language systems \cite{vaswani2017attention}. Retrieval-augmented generation extends parametric language models with explicit non-parametric memory. Lewis et al. show that RAG can improve factual specificity and provide a basis for provenance because generated responses condition on retrieved passages \cite{lewis2020rag}. PRIME's optional RAG module follows this principle at application level: extracted report text is chunked, embedded, cached, retrieved by cosine similarity, and used to support report-specific Q\&A.
+
+Agentic LLM systems combine reasoning and actions over external tools. Yao et al.'s ReAct framework argues that interleaving reasoning traces and actions can improve interpretability and reduce hallucination in tool-using settings \cite{yao2023react}. PRIME is less general than ReAct: it does not expose arbitrary tool use. Instead, it defines a fixed financial-document pipeline with optional LLM fallback and sandboxed computation. This narrower design is appropriate where safety and reproducibility matter.
+
+\subsection{PDF extraction and table recovery}
+
+PDF extraction remains difficult because PDFs encode page geometry rather than financial semantics. PRIME uses PyMuPDF for high-performance text extraction and PDF manipulation; PyMuPDF documentation describes it as a Python library for data extraction, analysis, conversion, and manipulation of PDF and other documents \cite{pymupdf2026docs}. PRIME uses pdfplumber for tables; pdfplumber exposes character, line, rectangle, page, text, and table APIs and notes that its table detection identifies implied or explicit lines, intersections, cells, and contiguous tables \cite{pdfplumber2026github}. These library choices explain the two-layer PDF strategy: fast page text extraction plus more geometry-aware table extraction.
+
+\subsection{Financial-ratio analysis and structured reporting}
+
+Financial statement analysis has long used ratios as compact indicators of profitability, liquidity, leverage, and solvency. Altman's bankruptcy-prediction work is a classic demonstration that combinations of accounting ratios can support discriminant analysis in corporate-risk settings \cite{altman1968financial}. Later work such as Ohlson's probabilistic prediction model further connects financial statements and statistical risk modelling \cite{ohlson1980financial}. PRIME does not implement bankruptcy prediction; it computes descriptive ratios such as net margin, return on equity, return on assets, debt-to-equity, current ratio, and interest coverage.
+
+For global reporting contexts, structured disclosure initiatives such as XBRL highlight the importance of machine-readable financial data. The U.S. SEC maintains structured-data guidance and observations on tagging quality, scaling, contexts, negative values, and custom-tag trends \cite{sec2026structureddata}. PRIME's PDF-first design is complementary: it addresses situations where the source document is a human-readable PDF rather than a clean XBRL filing.
+
+\subsection{Regulatory and ethical context}
+
+Financial-analysis assistants can create regulatory risk if they provide personalized recommendations, target prices, or portfolio advice. PRIME's guardrail layer refuses buy/sell/hold requests, target-price prompts, and portfolio-allocation requests, and appends educational disclaimers. The paper treats these guardrails as necessary but not sufficient: regex-based refusals can miss paraphrases, and the current repository does not record a per-session compliance audit trail.

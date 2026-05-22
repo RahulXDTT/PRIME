@@ -1,0 +1,24 @@
+\section{Repository Evidence Index}\label{app:evidence-index}
+
+This appendix supports reproducibility rather than the main argument. It identifies the source categories inspected for the repository-level case study. Detailed file tables are useful for auditability, but they can be treated as supplementary material if the final manuscript must be shortened.
+
+\subsection{Top-Level and Documentation Files}\label{app:top-level-files}
+
+\begin{tabularx}{\textwidth}{>{\RaggedRight\arraybackslash}p{38mm} X}
+\toprule
+File & Role \\
+\midrule
+\texttt{README.md} & Project purpose, feature list, quickstart, requirements, structure, configuration, test command, and SEBI-safety statement. \\
+\texttt{pyproject.toml} & Python package metadata, dependencies, optional extras, console script, and pytest/mypy/ruff settings. \\
+\texttt{requirements.txt} & Runtime dependency list for non-editable installation contexts. \\
+\texttt{LICENSE} & MIT license text. \\
+\texttt{.env.example} & Example environment variables for Ollama, model choice, logging, skills directory, sheets, and sandbox resources. \\
+\texttt{.github/workflows/ci.yml} & Continuous-integration workflow definition. \\
+\texttt{docs/architecture.md} & High-level pipeline diagram and module reference. \\
+\texttt{docs/presentation1.md} & Presentation source. \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Prompt and Test Evidence}\label{app:prompt-test-evidence}
+
+The inspected repository also contains domain skill files and tests that support the case-study claims. The skill files cover Indian reporting context, global reporting context, ratio definitions, report formatting, spreadsheet layout, and user extension points. The test suite covers the controller pipeline, financial extraction, guardrails, schemas, RAG retrieval, plugins, annotation, sandbox execution, prompt construction, skill routing, and logging. These artifacts were used as supporting evidence, but the detailed file-by-file listing is omitted here to keep the appendix readable in the Springer layout.

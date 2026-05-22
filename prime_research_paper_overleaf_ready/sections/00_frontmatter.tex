@@ -1,0 +1,12 @@
+\title[PRIME: Offline-First Financial Report Intelligence]{PRIME: An Offline-First, Guardrailed Architecture for Financial Report Intelligence, Metrics Extraction, and Auditable Analysis}
+
+\author*[1]{\fnm{Rahul} \sur{Samajpati}}\email{rahul.223901526@muj.manipal.edu}
+\author[1]{\fnm{Divya} \sur{Thakur}}\email{divya.thakur@jaipur.manipal.edu}
+
+\affil*[1]{\orgdiv{Department of Computer Science and Engineering}, \orgname{Manipal University Jaipur}, \orgaddress{\city{Jaipur}, \state{Rajasthan}, \country{India}}}
+
+\abstract{Annual reports combine audited statements, management commentary, and statutory notes, yet they remain awkward sources for machine analysis because most of them arrive as layout-oriented PDFs. Tables shift across firms and years, headers merge, units change, and the page geometry often says more than the underlying accounting structure. This paper presents PRIME (Processing Reports for Intelligence, Metrics \& Extraction), an offline-first architecture that joins deterministic PDF parsing, heuristic financial-line extraction, and optional local large-language-model fallback in one stateful pipeline. Through a repository-level case study of the implemented system, we treat PRIME as a hybrid document-intelligence artifact rather than a benchmarked extraction model. Its generative components are deliberately constrained by schemas, provenance records, and regulatory refusal rules, so that narrative output remains subordinate to auditable evidence. PRIME produces normalized financial records, computed ratios, source-aware Markdown reports, and spreadsheet models while blocking prompt patterns associated with unauthorized investment advice. The repository also exposes important limits: no public benchmark evaluation, no formal compliance audit trail, and untested generalization across wider annual-report layouts. The contribution is therefore architectural and methodological: it explains how a working offline pipeline can be organized for auditable financial analysis and what empirical work is still needed before stronger performance claims can be made.}
+
+\keywords{Financial document intelligence, annual reports, retrieval-augmented generation, PDF table extraction, financial ratio analysis, SEBI guardrails, offline LLM systems, auditability}
+
+\maketitle

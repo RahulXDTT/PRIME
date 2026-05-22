@@ -1,0 +1,26 @@
+\section{Introduction}\label{sec:introduction}
+
+Annual reports are still the main public record for listed companies. A single report may carry the audited balance sheet, income statement, cash flow statement, management discussion, and statutory notes, but the PDF that holds this material is usually built for reading rather than computation. One firm may split a balance sheet across two pages with merged headers; another may compress the same information into a dense table and report values in a different unit. Small layout choices like these make automated extraction fragile unless the system treats the document as both a visual object and a financial record.
+
+The practical difficulty is not one problem but several connected ones. The system first has to recover document layout by separating narrative text from tables, locating table boundaries, and keeping cell relationships intact. It then has to normalize line items whose labels vary across companies, such as ``Total Revenue'', ``Revenue from Operations'', and ``Net Sales'', while also handling lakhs, crores, millions, and signs expressed through parentheses. Finally, every extracted figure must remain checkable: a reader should be able to trace a ratio or reported value back to the page and table that produced it, rather than relying on a fluent explanation with no visible evidence.
+
+PRIME (Processing Reports for Intelligence, Metrics \& Extraction) was built around that audit-first view of financial document analysis. The version examined here is a working software artifact for Indian company annual reports, with modules for extraction, validation, reporting, interface access, and governance. Its core pipeline moves through five stages: PDF parsing, financial-structure extraction, optional sandbox computation, report writing, and optional Excel generation.
+
+The research question is:
+
+\begin{quote}
+\textbf{RQ:} How can an offline-first, guardrailed software architecture convert heterogeneous annual-report PDFs into auditable financial metrics and user-facing analytical artifacts while restricting unsupported investment-advice behavior?
+\end{quote}
+
+We answer the question through a repository-level case study rather than a benchmark experiment. The repository does not contain the labelled dataset or comparative results required to claim that PRIME outperforms other systems. The contribution is instead an architectural and methodological account of an implemented artifact. Specifically:
+
+\begin{enumerate}[leftmargin=2em]
+    \item We index the PRIME source files, generated artifacts, tests, skill definitions, and interface layers as a reproducible software-research object.
+    \item We formalize the five-stage analysis pipeline and its auxiliary subsystems: retrieval-augmented generation (RAG), plugins, annotations, spreadsheet models, and dashboard.
+    \item We situate the design against work on retrieval-augmented generation, Transformer-based language models, PDF table extraction, structured disclosure, and financial-ratio analysis.
+    \item We identify limitations and future work without overstating empirical performance.
+\end{enumerate}
+
+A central design claim follows from this framing: PRIME is not a chatbot placed on top of PDFs. It is a hybrid document-intelligence system in which deterministic parsers and typed schemas carry the main evidentiary burden, while local LLM calls act as bounded fallback for ambiguous structures. In financial settings, traceability matters more than stylistically smooth prose, so the architecture gives priority to source-linked artifacts before narrative explanation.
+
+The analysis covers the repository as inspected on 11 May 2026. It does not include deployment telemetry, user studies, legal review, or comparisons with proprietary systems outside the visible codebase.

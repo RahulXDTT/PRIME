@@ -1,0 +1,82 @@
+\section{System Architecture}\label{sec:architecture}
+
+PRIME is organized as a five-stage pipeline: PDF parsing, financial-structure extraction, optional sandbox computation, report writing, and optional Excel generation. Figure~\ref{fig:pipeline} gives the main data flow. The controller keeps these stages in order and passes state from one step to the next. The more important architectural point is the sequence in which evidence is created: text and tables come before financial records, financial records before ratios, and structured artifacts before user-facing explanation.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    node distance=7mm,
+    block/.style={rectangle, rounded corners=2mm, draw=black!70, fill=blue!7, minimum width=60mm, minimum height=8mm, align=center, font=\small},
+    store/.style={rectangle, rounded corners=2mm, draw=black!70, fill=orange!10, minimum width=52mm, minimum height=7mm, align=center, font=\scriptsize},
+    arrow/.style={-{Latex[length=2.5mm]}, thick, draw=black!70}
+]
+\node[block, fill=gray!10] (pdf) {Annual-report PDF};
+\node[block, below=of pdf] (parse) {PDF parsing with PyMuPDF and pdfplumber};
+\node[store, right=9mm of parse] (extracts) {text.md, CSV tables, metadata};
+\node[block, below=of parse] (fin) {Financial-structure extraction};
+\node[store, right=9mm of fin] (json) {financials.json, ratios.json, table index};
+\node[block, below=of fin] (sandbox) {Optional sandbox computation};
+\node[block, below=of sandbox] (report) {Report writing and optional Excel generation};
+\node[store, right=9mm of report] (outputs) {report.md, workbook.xlsx, sandbox metrics};
+
+\draw[arrow] (pdf) -- (parse);
+\draw[arrow] (parse) -- (fin);
+\draw[arrow] (fin) -- (sandbox);
+\draw[arrow] (sandbox) -- (report);
+\draw[arrow] (parse) -- (extracts);
+\draw[arrow] (fin) -- (json);
+\draw[arrow] (report) -- (outputs);
+\end{tikzpicture}
+\caption{PRIME's primary analysis pipeline. Deterministic extraction and schema-bound JSON artifacts form the core, while optional LLM and sandbox steps remain bounded by pipeline state.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Layered Decomposition}\label{subsec:layered-decomposition}
+
+Figure~\ref{fig:layers} shows PRIME as a layered system. The user layer contains the CLI, dashboard, and website surfaces. The orchestration layer maintains pipeline state and execution steps. The extraction layer turns PDFs into text, tables, financial records, ratios, and annotations. Local LLM calls, skill routing, and RAG sit in the intelligence layer, while guardrails, schemas, plugins, sandbox boundaries, and logging form the governance layer.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    layer/.style={rectangle, rounded corners=2mm, draw=black!70, minimum width=72mm, minimum height=9mm, align=center, font=\small},
+    node distance=5mm
+]
+\node[layer, fill=purple!8] (u) {User interfaces\\CLI, dashboard, website};
+\node[layer, fill=blue!8, below=of u] (o) {Orchestration and state\\controller, state, plan steps};
+\node[layer, fill=green!8, below=of o] (e) {Extraction, modelling, and reporting\\PDF tools, financials, Excel, annotation};
+\node[layer, fill=orange!10, below=of e] (i) {LLM and retrieval intelligence\\Ollama, skill router, prompt builder, RAG};
+\node[layer, fill=red!7, below=of i] (g) {Governance and extensibility\\guardrails, schemas, plugins, sandbox, logging};
+\draw[-{Latex[length=2.5mm]}, thick, draw=black!60] (u) -- (o);
+\draw[-{Latex[length=2.5mm]}, thick, draw=black!60] (o) -- (e);
+\draw[-{Latex[length=2.5mm]}, thick, draw=black!60] (e) -- (i);
+\draw[-{Latex[length=2.5mm]}, thick, draw=black!60] (i) -- (g);
+\end{tikzpicture}
+\caption{Layered decomposition of PRIME. Interface concerns, pipeline orchestration, extraction logic, LLM/RAG services, and governance mechanisms are kept separate.}
+\label{fig:layers}
+\end{figure}
+
+The layers create a directional dependency. Extraction results can feed intelligence and governance, but governance does not depend on intelligence. As a result, the audit path remains deterministic even when LLM assistance is enabled.
+
+\subsection{Pipeline State and Artifacts}\label{subsec:pipeline-artifacts}
+
+The pipeline state object carries paths and intermediate data across stages. Keeping state explicit, rather than hiding it in global variables, reduces accidental dependencies and supports repeatable artifact generation from the same input. Table~\ref{tab:artifacts} summarizes the main persistent artifacts.
+
+\begin{table}[t]
+\caption{Core generated artifacts and their analytical purpose.}\label{tab:artifacts}
+\centering
+\begin{tabularx}{\textwidth}{>{\RaggedRight\arraybackslash}p{30mm} >{\RaggedRight\arraybackslash}p{22mm} X}
+\toprule
+Artifact & Format & Purpose \\
+\midrule
+\texttt{text.md} & Markdown & Page-delimited extracted text for full-text fallback and RAG indexing. \\
+\texttt{tables/*.csv} & CSV & One file per detected table, consumed by heuristic line-item extraction. \\
+\texttt{meta.json} & JSON & Page count, table count, input/output paths, and document hash. \\
+\texttt{financials.json} & JSON & Normalized line items with periods, units, confidence scores, and provenance. \\
+\texttt{ratios.json} & JSON & Computed profitability, return, liquidity, and leverage ratios. \\
+\texttt{tables\_index.json} & JSON & Table dimensions, density, page references, and statement-type signals. \\
+\texttt{sandbox\_metrics.json} & JSON & Optional table statistics from a network-isolated Docker container. \\
+\texttt{*\_report.md} & Markdown & User-facing financial analysis report with source traceability and disclaimers. \\
+\texttt{*\_model.xlsx} & XLSX & Spreadsheet model with inputs, ratios, and summary sheets. \\
+\bottomrule
+\end{tabularx}
+\end{table}

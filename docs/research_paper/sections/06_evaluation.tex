@@ -1,0 +1,62 @@
+\section{Evaluation}\label{sec:evaluation}
+
+\subsection{Repository-level coverage}
+
+The test suite contains unit and integration-style tests for controller execution, PDF extraction, financial parsing, blob fallback extraction, report-format detection, guardrails, schemas, RAG chunking and retrieval, sandbox execution, plugins, annotation, prompt building, skill routing, and logging. The tests demonstrate that the repository treats validation, edge cases, and failure isolation as first-class concerns.
+
+\begin{table}[t]
+\caption{Observed verification coverage from the test suite.}\label{tab:tests}
+\centering
+\begin{tabularx}{\textwidth}{>{\RaggedRight\arraybackslash}p{34mm} X}
+\toprule
+Area & Verified behavior \\
+\midrule
+Controller pipeline & End-to-end path, report sections, Excel generation, and inclusion of the financial-structure step. \\
+Financial extraction & Number parsing, unit detection, year detection, table scoring, JSON save/load, ratio computation, malformed CSV handling, and missing directory handling. \\
+Guardrails & Refusal of investment-advice prompts and idempotent disclaimer insertion. \\
+RAG & Chunk construction, source attribution, cosine similarity, top-$k$ retrieval, cache reuse, model mismatch rebuilding, and missing-text failure. \\
+Plugins & Function-based and class-based plugins, chained hooks, skipped private files, corrupt plugin isolation, and passthrough behavior. \\
+Schemas & Pydantic validation for financials, ratios, table metadata, and confidence bounds. \\
+Annotation and sandbox & PDF annotation path behavior, metric color assignment, Docker command execution, and sandbox failure surfaces. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Functional assessment}
+
+PRIME satisfies the following repository-evidenced functions:
+
+\begin{itemize}[leftmargin=2em]
+    \item parses PDFs into text, tables, metadata, and bounding-box artifacts;
+    \item extracts financial line items into structured JSON with periods and provenance;
+    \item computes common descriptive financial ratios;
+    \item generates Markdown reports and Excel workbooks;
+    \item supports optional local LLM extraction and RAG-based report Q\&A;
+    \item enforces prompt-level refusal rules for regulated advice categories;
+    \item supports custom plugin hooks without requiring core-code modification.
+\end{itemize}
+
+\subsection{Non-claims and empirical gaps}
+
+The repository does not specify a labelled benchmark set, extraction accuracy scores, latency measurements, comparative baselines, user studies, or legal validation by a regulatory expert. Therefore, the correct conclusion is architectural readiness for controlled experiments, not demonstrated production-grade accuracy across the population of annual reports.
+
+\subsection{Qualitative criteria}
+
+Table~\ref{tab:criteria} summarizes a qualitative evaluation against common system goals.
+
+\begin{table}[t]
+\caption{Qualitative assessment of architectural goals.}\label{tab:criteria}
+\centering
+\begin{tabularx}{\textwidth}{>{\RaggedRight\arraybackslash}p{28mm} >{\RaggedRight\arraybackslash}p{32mm} X}
+\toprule
+Criterion & Assessment & Evidence and caveat \\
+\midrule
+Auditability & Strong within generated artifacts & Extracted values carry source pages/tables and confidence, but there is no immutable audit ledger. \\
+Offline capability & Strong by design & Local PDF extraction and Ollama-backed LLM use reduce cloud dependency; optional Google Sheets export is external. \\
+Extensibility & Strong & Plugin hooks and Markdown skills are clear extension points; hot reloading and plugin versioning are not implemented. \\
+Safety & Moderate & Regex guardrails and disclaimers exist; paraphrase robustness and compliance audit logs remain gaps. \\
+Scalability & Moderate & Batch and trend commands exist, but orchestration is sequential and not distributed. \\
+Evaluation maturity & Early & Tests are broad, but no public extraction benchmark or statistical report is included. \\
+\bottomrule
+\end{tabularx}
+\end{table}

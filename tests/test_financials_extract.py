@@ -124,11 +124,11 @@ class TestYearDetection:
 
     def test_fy_compact(self):
         years = extract_years_from_text("FY2022")
-        assert "FY2022" in years
+        assert "FY 2022" in years  # normalised form adds a space
 
     def test_range_format(self):
         years = extract_years_from_text("2021-22")
-        assert "2021-22" in years
+        assert "FY 2021-22" in years  # normalised form adds FY prefix
 
     def test_date_format(self):
         years = extract_years_from_text("Year ended 31 December 2022")
@@ -208,6 +208,16 @@ Total Borrowings,"3,500.0","4,200.0"
 Current Assets,"42,000.0","38,000.0"
 Current Liabilities,"30,000.0","27,000.0"
 """, encoding="utf-8")
+
+    # Create Cash Flow table
+    cf_csv = tables_dir / "page_020_table_01.csv"
+    cf_csv.write_text("""Particulars,FY 2022,FY 2021
+Net cash from operating activities,"30,120.5","27,980.3"
+Net cash from investing activities,"-12,340.0","-10,100.0"
+Net cash from financing activities,"-4,500.0","-6,750.0"
+Net increase in cash and cash equivalents,"13,280.5","11,130.3"
+Cash and cash equivalents at end of period,"15,900.2","13,400.1"
+""", encoding="utf-8")
     
     return extract_dir
 
@@ -216,13 +226,18 @@ def test_build_tables_index(sample_extract_dir: Path):
     tables_dir = sample_extract_dir / "tables"
     index = build_tables_index(tables_dir)
     
-    assert len(index) == 2
+    assert len(index) == 3
     
     # Check P&L table
     pnl_tables = [t for t in index if "page_010" in t.filename]
     assert len(pnl_tables) == 1
     assert pnl_tables[0].statement_type == "pnl"
     assert pnl_tables[0].keywords_score >= 3
+
+    cf_tables = [t for t in index if "page_020" in t.filename]
+    assert len(cf_tables) == 1
+    assert cf_tables[0].statement_type == "cash_flow"
+    assert cf_tables[0].keywords_score >= 2
 
 
 def test_build_financials(sample_extract_dir: Path):
@@ -243,6 +258,9 @@ def test_build_financials(sample_extract_dir: Path):
         if fy2022 and fy2022.revenue_from_operations:
             # Revenue should be around 168969.6
             assert fy2022.revenue_from_operations.value > 100000
+
+        if fy2022 and fy2022.net_cash_from_operating:
+            assert fy2022.net_cash_from_operating.value > 20000
 
 
 def test_save_and_load_financials(sample_extract_dir: Path):

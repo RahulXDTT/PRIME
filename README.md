@@ -31,6 +31,11 @@ prime parse-pdf path/to/annual_report.pdf
 
 # Interactive chat (requires Ollama running)
 prime chat --model qwen2.5:3b
+
+# Export to Google Sheets (optional dependency)
+pip install -e ".[sheets]"
+prime export-sheets data/outputs/extracts/<report>/financials.json \
+	data/outputs/extracts/<report>/ratios.json --sheet-id "<SHEET_ID>"
 ```
 
 ## Requirements
@@ -74,6 +79,8 @@ Key environment variables:
 - `PRIME_MODEL` — Default LLM model (default: `qwen2.5:3b`)
 - `PRIME_LOG_LEVEL` — Logging level: DEBUG, INFO, WARNING, ERROR (default: `INFO`)
 - `PRIME_SKILLS_DIR` — Skills directory path (default: `skills`)
+- `PRIME_SHEETS_ID` — Default Google Sheet ID (optional)
+- `PRIME_SHEETS_CREDENTIALS` — Service account credentials (file path or JSON)
 
 ## Running Tests
 

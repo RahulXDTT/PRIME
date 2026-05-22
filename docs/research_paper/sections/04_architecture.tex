@@ -1,0 +1,105 @@
+\section{System Architecture}\label{sec:architecture}
+
+PRIME is organized around a five-stage pipeline orchestrated by \texttt{AgentController}: PDF parsing, financial-structure extraction, optional sandbox computation, report writing, and optional Excel generation. Figure~\ref{fig:pipeline} summarizes the main flow.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    node distance=12mm and 16mm,
+    block/.style={rectangle, rounded corners=2mm, draw=black!70, fill=blue!7, minimum width=28mm, minimum height=9mm, align=center, font=\small},
+    store/.style={cylinder, shape border rotate=90, aspect=0.25, draw=black!70, fill=orange!10, minimum height=10mm, minimum width=18mm, align=center, font=\small},
+    arrow/.style={-{Latex[length=3mm]}, thick, draw=black!70}
+]
+\node[block, fill=gray!10] (pdf) {Annual-report\\PDF};
+\node[block, right=of pdf] (parse) {PDF parser\\PyMuPDF + pdfplumber};
+\node[store, below=of parse] (extracts) {text.md\\CSV tables\\metadata};
+\node[block, right=of parse] (fin) {Financials builder\\heuristics + fallback};
+\node[store, below=of fin] (json) {financials.json\\ratios.json\\tables index};
+\node[block, right=of fin] (report) {Report writer\\provenance + disclaimer};
+\node[block, above=of report] (excel) {Excel model\\openpyxl};
+\node[block, below=of report] (sandbox) {Docker sandbox\\optional metrics};
+\node[store, right=of report] (outputs) {Markdown report\\XLSX workbook\\sandbox JSON};
+
+\draw[arrow] (pdf) -- (parse);
+\draw[arrow] (parse) -- (fin);
+\draw[arrow] (parse) -- (extracts);
+\draw[arrow] (fin) -- (json);
+\draw[arrow] (fin) -- (report);
+\draw[arrow] (fin) |- (excel);
+\draw[arrow] (fin) |- (sandbox);
+\draw[arrow] (report) -- (outputs);
+\draw[arrow] (excel) -| (outputs);
+\draw[arrow] (sandbox) -| (outputs);
+\end{tikzpicture}
+\caption{PRIME's primary analysis pipeline. Deterministic extraction and schema-bound JSON artifacts form the core; optional LLM and sandbox steps are bounded by pipeline state.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Layered decomposition}
+
+Figure~\ref{fig:layers} presents PRIME as a layered system. The user layer contains CLI, dashboard, and website surfaces. The orchestration layer keeps state and plan steps. The extraction layer transforms PDFs into text, tables, financial records, ratios, and annotations. The intelligence layer contains local LLM calls, skill routing, and RAG. The governance layer contains guardrails, schemas, plugins, sandbox boundaries, and logging.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    layer/.style={rectangle, rounded corners=2mm, draw=black!70, minimum width=125mm, minimum height=10mm, align=center, font=\small},
+    item/.style={rectangle, rounded corners=1.5mm, draw=black!45, fill=white, minimum height=6mm, align=center, font=\scriptsize},
+    node distance=3mm
+]
+\node[layer, fill=purple!8] (u) {User interfaces};
+\node[item, below=1.2mm of u.west, anchor=west, xshift=5mm] (cli) {Typer CLI};
+\node[item, right=4mm of cli] (dash) {Streamlit dashboard};
+\node[item, right=4mm of dash] (web) {Next.js website};
+
+\node[layer, fill=blue!8, below=7mm of u] (o) {Orchestration and state};
+\node[item, below=1.2mm of o.west, anchor=west, xshift=5mm] (ctrl) {AgentController};
+\node[item, right=4mm of ctrl] (state) {AgentState};
+\node[item, right=4mm of state] (plan) {PlanStep / StepType};
+
+\node[layer, fill=green!8, below=7mm of o] (e) {Extraction, modelling, and reporting};
+\node[item, below=1.2mm of e.west, anchor=west, xshift=5mm] (pdf) {pdf\_tools};
+\node[item, right=3mm of pdf] (financials) {financials\_tools};
+\node[item, right=3mm of financials] (excel) {excel\_tools};
+\node[item, right=3mm of excel] (annot) {annotation\_tools};
+\node[item, right=3mm of annot] (sheets) {sheets\_tools};
+
+\node[layer, fill=orange!10, below=7mm of e] (i) {LLM and retrieval intelligence};
+\node[item, below=1.2mm of i.west, anchor=west, xshift=5mm] (ollama) {Ollama client};
+\node[item, right=4mm of ollama] (router) {Skill router};
+\node[item, right=4mm of router] (prompt) {Prompt builder};
+\node[item, right=4mm of prompt] (rag) {RAG tools};
+
+\node[layer, fill=red!7, below=7mm of i] (g) {Governance, validation, and extensibility};
+\node[item, below=1.2mm of g.west, anchor=west, xshift=5mm] (guard) {Guardrails};
+\node[item, right=4mm of guard] (schemas) {Pydantic schemas};
+\node[item, right=4mm of schemas] (plugins) {Plugins};
+\node[item, right=4mm of plugins] (sandbox) {Docker sandbox};
+\node[item, right=4mm of sandbox] (logging) {Logging};
+\end{tikzpicture}
+\caption{Layered decomposition of PRIME. The architecture separates interface concerns, pipeline orchestration, extraction logic, LLM/RAG services, and governance mechanisms.}
+\label{fig:layers}
+\end{figure}
+
+\subsection{Pipeline state and artifacts}
+
+The pipeline state object carries paths and intermediate data across steps: input PDF, output directories, parsed text, table directory, metadata, financial JSON, ratio JSON, sandbox metrics, report path, and Excel path. This design reduces implicit global state and supports repeatable artifact generation. The main persistent artifacts are listed in Table~\ref{tab:artifacts}.
+
+\begin{table}[t]
+\caption{Core generated artifacts and their analytical purpose.}\label{tab:artifacts}
+\centering
+\begin{tabularx}{\textwidth}{>{\RaggedRight\arraybackslash}p{32mm} >{\RaggedRight\arraybackslash}p{28mm} X}
+\toprule
+Artifact & Format & Purpose \\
+\midrule
+\texttt{text.md} & Markdown & Page-delimited extracted text used for full-text fallback and RAG. \\
+\texttt{tables/*.csv} & CSV & One file per detected table, used by heuristic line-item extraction. \\
+\texttt{meta.json} & JSON & Page count, table count, input path, output path, and document hash metadata. \\
+\texttt{financials.json} & JSON & Normalized line items, periods, units, confidence scores, and provenance. \\
+\texttt{ratios.json} & JSON & Computed profitability, return, liquidity, and leverage ratios. \\
+\texttt{tables\_index.json} & JSON & Table dimensions, density, page references, and statement-type signals. \\
+\texttt{sandbox\_metrics.json} & JSON & Optional table statistics produced in a network-isolated Docker container. \\
+\texttt{*\_report.md} & Markdown & User-facing financial analysis report with source traceability and disclaimers. \\
+\texttt{*\_model.xlsx} & XLSX & Spreadsheet model containing inputs, ratios, and summary sheets. \\
+\bottomrule
+\end{tabularx}
+\end{table}

@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from rich.console import Console
 from rich.text import Text
 
 console = Console()
+
+_MARKER = Path.home() / ".config" / "prime" / "banner_shown"
 
 PRIME_ASCII = r"""
 ██████╗ ██████╗ ██╗███╗   ███╗███████╗
@@ -51,10 +55,16 @@ def _gradient_text(s: str, start_hex: str, end_hex: str) -> Text:
     return out
 
 
-def print_banner() -> None:
+def print_banner(force: bool = False) -> None:
+    """Print the banner on first run only (or always when force=True)."""
+    if not force and _MARKER.exists():
+        return
     banner = _gradient_text(PRIME_ASCII, "#9b5cff", "#ff4fd8")
     console.print(banner)
     console.print(
         "[bold green]✔ Ready.[/bold green] "
         "[dim]Offline · SEBI-safe · Deterministic[/dim]\n"
     )
+    # Mark as shown
+    _MARKER.parent.mkdir(parents=True, exist_ok=True)
+    _MARKER.touch()

@@ -15,6 +15,37 @@ dependencies = [
   "openpyxl",
 ]
 
+[project.optional-dependencies]
+# For Google Sheets export
+sheets = [
+    "google-api-python-client",
+    "google-auth-httplib2",
+    "google-auth-oauthlib",
+]
+# For OCR on scanned PDFs
+ocr = [
+    "pytesseract",
+    "Pillow",
+]
+# For the interactive dashboard
+dashboard = [
+    "streamlit",
+]
+# For RAG-based Q&A (optional, faster/offline embeddings)
+rag = [
+    "sentence-transformers",
+]
+# Install everything
+all = [
+    "google-api-python-client",
+    "google-auth-httplib2",
+    "google-auth-oauthlib",
+    "pytesseract",
+    "Pillow",
+    "streamlit",
+    "sentence-transformers",
+]
+
 [project.scripts]
 prime = "prime.cli.main:app"
 

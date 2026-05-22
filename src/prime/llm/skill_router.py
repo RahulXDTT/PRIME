@@ -27,6 +27,16 @@ _BUCKETS = [
         re.compile(r"\b(excel|xlsx|model|financial model|projection|template|openpyxl)\b", re.I),
         ["analysis_templates/excel_model_schema.md"],
     ),
+    # SEC / US filings
+    (
+        re.compile(r"\b(10-k|10-q|20-f|sec(\s+filing)?|us\s+gaap|annual\s+report.*sec)\b", re.I),
+        ["global_context/sec_10k_rules.md", "global_context/normalize_units_global.md"],
+    ),
+    # IFRS
+    (
+        re.compile(r"\b(ifrs|iasb|ias\s+\d+|international\s+financial\s+reporting)\b", re.I),
+        ["global_context/ifrs_rules.md", "global_context/normalize_units_global.md"],
+    ),
 ]
 
 
@@ -45,3 +55,16 @@ def select_skill_files(user_prompt: str) -> List[str]:
                     selected.append(f)
 
     return selected
+
+
+def select_skill_files_for_format(report_format: str) -> List[str]:
+    """
+    Return skill files appropriate for an auto-detected report format.
+    Called from the pipeline when a non-Indian format is detected.
+    """
+    from prime.tools.report_format import get_skill_files_for_format, ReportFormat
+    try:
+        fmt = ReportFormat(report_format)
+    except ValueError:
+        return []
+    return get_skill_files_for_format(fmt)

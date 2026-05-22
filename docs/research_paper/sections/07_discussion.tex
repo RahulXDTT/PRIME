@@ -1,0 +1,17 @@
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Why a hybrid pipeline is appropriate}
+
+Financial documents reward conservative engineering. Purely generative approaches can summarize fluently while misquoting numbers, inventing ratios, or omitting source context. PRIME mitigates this risk by structuring the pipeline around deterministic artifacts and typed validation. LLM calls are present, but they are bounded by extraction tasks, skill prompts, and JSON expectations. This creates a useful separation between \emph{evidence extraction} and \emph{narrative explanation}.
+
+\subsection{Trade-offs}
+
+The architecture makes several trade-offs. Offline-first deployment improves privacy and reduces dependency on external APIs, but local models may underperform larger hosted systems on ambiguous tables. Regex and heuristic extraction improves reproducibility, but financial statements vary substantially across industries, years, auditors, and geographies. Skill routing is transparent, but keyword rules are less adaptive than learned retrieval over instructions. Docker sandboxing improves execution isolation, but it adds an operational dependency.
+
+\subsection{Threats to validity}
+
+This paper is limited by the available repository evidence. The system was not evaluated against a multi-company, multi-year labelled corpus. Generated sample artifacts indicate feasibility but cannot prove generalization. The regulatory analysis is technical rather than legal; it observes guardrail mechanisms but does not certify compliance. Finally, the inspection did not execute large-scale benchmarks or adversarial prompt evaluations.
+
+\subsection{Future work}
+
+Future research should add: (i) a labelled benchmark of annual-report tables and line items; (ii) precision, recall, and cell-level provenance metrics; (iii) asynchronous or distributed batch processing; (iv) a policy-audit log for prompts, refusals, disclaimers, and generated reports; (v) stronger prompt-injection defenses for extracted document text; (vi) richer comparison with XBRL where available; and (vii) human-in-the-loop review interfaces for low-confidence extractions.

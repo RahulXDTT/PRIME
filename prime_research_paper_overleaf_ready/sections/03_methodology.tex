@@ -1,0 +1,25 @@
+\section{Methodology}\label{sec:methodology}
+
+\subsection{Research Design}\label{subsec:research-design}
+
+This study uses an artifact-centered, repository-level case-study method. The unit of analysis is the PRIME workspace as inspected on 11 May 2026. The inspection covers project-owned source files, documentation, skill definitions, tests, and generated sample outputs. Virtual environments, caches, compiled bytecode, and package-management byproducts are excluded because they do not define the system's behavior.
+
+\subsection{Evidence Sources}\label{subsec:evidence-sources}
+
+The analysis draws on five evidence categories:
+
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{Project documentation:} architectural descriptions, configuration examples, and package metadata.
+    \item \textbf{Source code:} modules responsible for orchestration, PDF parsing, financial extraction, validation, reporting, local LLM use, RAG, plugins, sandboxing, annotation, and export.
+    \item \textbf{Skills and prompts:} Markdown instruction files for Indian reporting context, global reporting context, ratio definitions, report format, spreadsheet layout, and user extension points.
+    \item \textbf{Tests:} pytest files used to infer expected behavior and identify which edge cases the developers considered important enough to encode.
+    \item \textbf{Generated artifacts:} sample outputs including extracted text, tables, structured financial JSON, ratios, sandbox metrics, annotated PDFs, reports, and Excel workbooks.
+\end{enumerate}
+
+\subsection{Analytical Procedure}\label{subsec:analytical-procedure}
+
+The work proceeded in four stages. Project-owned files were first grouped by functional role. Source modules were then inspected to locate the boundaries between orchestration, extraction, intelligence, governance, and interface layers. Test cases were mapped to functional claims so that implemented behavior could be separated from aspirational intent. Finally, external sources were consulted for RAG, Transformers, agentic tool use, PDF extraction, software libraries, and financial-ratio analysis.
+
+\subsection{What Was Excluded}\label{subsec:excluded}
+
+The repository includes generated sample outputs, but not a benchmark dataset with ground-truth labels for extraction accuracy. It also reports no precision, recall, latency, or cost measurements across a multi-report sample. For that reason, the paper does not draw statistical conclusions about performance. Claims about correctness are limited to what the implementation and tests support.

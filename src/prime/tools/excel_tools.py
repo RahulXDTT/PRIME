@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 from openpyxl.styles import Font, Alignment, Border, Side, PatternFill
+from prime.tools.financials_tools import _sort_key_fy_quarter, normalize_period
 
 
 def _autosize(ws, max_cols: int = 12) -> None:
@@ -49,10 +50,15 @@ def create_financial_model_workbook(
 
     wb = Workbook()
 
-    # Get periods from financials
+    # Get periods from financials and sort them
     periods: List[str] = []
     if financials and financials.get("periods"):
-        periods = financials["periods"][:5]  # Max 5 periods
+        # Use the same sorting logic as the CLI for consistency
+        raw_periods = financials["periods"]
+        # We need to normalize for sorting, but keep the raw names for data lookup
+        sorted_raw_periods = sorted(raw_periods, key=_sort_key_fy_quarter, reverse=True)
+        
+        periods = sorted_raw_periods[:5]  # Max 5 periods
     
     if not periods:
         periods = ["FY-2", "FY-1", "FY"]
@@ -61,8 +67,9 @@ def create_financial_model_workbook(
     ws_inputs = wb.active
     ws_inputs.title = "Inputs"
     
-    # Header row
-    ws_inputs.append(["Metric", "Unit"] + periods + ["Notes"])
+    # Header row - display normalized period names for clarity
+    normalized_headers = [normalize_period(p) for p in periods]
+    ws_inputs.append(["Metric", "Unit"] + normalized_headers + ["Notes"])
     _apply_header_style(ws_inputs, row=1, max_cols=len(periods) + 3)
     
     # Unit
@@ -117,7 +124,7 @@ def create_financial_model_workbook(
     # --- Ratios Sheet
     ws_ratios = wb.create_sheet("Ratios")
     
-    ws_ratios.append(["Ratio"] + periods + ["Formula"])
+    ws_ratios.append(["Ratio"] + normalized_headers + ["Formula"])
     _apply_header_style(ws_ratios, row=1, max_cols=len(periods) + 2)
     
     ratio_definitions = [
@@ -151,7 +158,7 @@ def create_financial_model_workbook(
     ws_summary.append(["Company", company or "Unknown"])
     ws_summary.append(["Currency", financials.get("currency", "INR") if financials else "INR"])
     ws_summary.append(["Unit", unit])
-    ws_summary.append(["Periods", ", ".join(periods)])
+    ws_summary.append(["Periods", ", ".join(normalized_headers)])
     ws_summary.append([])
     
     # Warnings

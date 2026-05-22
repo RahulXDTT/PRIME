@@ -39,6 +39,11 @@ class PeriodDataSchema(BaseModel):
     total_borrowings: Optional[ExtractedValueSchema] = None
     current_assets: Optional[ExtractedValueSchema] = None
     current_liabilities: Optional[ExtractedValueSchema] = None
+    net_cash_from_operating: Optional[ExtractedValueSchema] = None
+    net_cash_from_investing: Optional[ExtractedValueSchema] = None
+    net_cash_from_financing: Optional[ExtractedValueSchema] = None
+    net_increase_cash: Optional[ExtractedValueSchema] = None
+    cash_end_period: Optional[ExtractedValueSchema] = None
 
 
 class FinancialsSchema(BaseModel):
@@ -81,6 +86,7 @@ class TableMetaSchema(BaseModel):
     density: float = Field(default=0.0, ge=0.0, le=1.0)
     keywords_score: float = 0.0
     statement_type: str = ""
+    is_consolidated: bool = False
 
 
 # ============================================================================

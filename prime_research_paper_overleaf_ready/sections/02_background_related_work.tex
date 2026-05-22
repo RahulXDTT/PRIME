@@ -1,0 +1,25 @@
+\section{Background and Related Work}\label{sec:background}
+
+\subsection{Large Language Models and Retrieval Augmentation}\label{subsec:llm-rag}
+
+Transformer architectures shifted sequence modelling away from recurrent processing and toward attention-only computation, forming the technical base for many contemporary language models \cite{vaswani2017attention}. Retrieval-augmented generation (RAG) adds an external memory layer by conditioning generated text on retrieved passages. Lewis et al. showed that RAG can improve factual specificity and support provenance because responses can be tied to identifiable source material \cite{lewis2020rag}. PRIME applies the same idea at the application level: extracted report text is chunked, embedded, cached, and retrieved through cosine similarity for report-specific question answering.
+
+Agentic LLM frameworks extend this pattern by allowing models to interleave reasoning steps with tool calls. Yao et al.'s ReAct demonstrated that such interleaving can reduce hallucination and improve interpretability when external tools are part of the task \cite{yao2023react}. PRIME deliberately takes a narrower route. It does not give the model open-ended tool access; instead, it defines fixed pipeline stages, optional LLM fallback, and sandboxed computation. That restriction reflects the financial setting, where reproducibility and bounded behavior are more valuable than flexible but hard-to-audit agency.
+
+\subsection{PDF Extraction and Table Recovery}\label{subsec:pdf-extraction}
+
+PDF is a presentation format, not a semantic data container. Extracting financial data from it therefore calls for two different kinds of reading: fast text extraction for narrative sections and geometry-aware parsing for tables. PRIME uses PyMuPDF for high-throughput text extraction and page-level manipulation \cite{pymupdf2026docs}, while pdfplumber identifies line segments, intersections, and cell boundaries for table recovery \cite{pdfplumber2026github}. This pairing reflects a practical compromise: text pages need speed, but financial tables need spatial reasoning.
+
+Research and tools for financial-table extraction span both heuristic and learning-based approaches. PRIME currently stays closer to the heuristic side by relying on pdfplumber's geometry analysis. The benefit is inspectability; the cost is that unusual layouts may require new rules or future model-assisted recovery.
+
+\subsection{Financial-Ratio Analysis and Structured Disclosure}\label{subsec:financial-ratios}
+
+Financial-ratio analysis has long served as a compact way to read firm performance and risk. Altman showed that combinations of accounting ratios can separate failing firms from surviving ones \cite{altman1968financial}. Ohlson later treated the problem probabilistically by linking ratios to logit-based bankruptcy prediction \cite{ohlson1980financial}. PRIME does not build predictive models. It computes descriptive ratios--including net margin, return on equity, return on assets, debt-to-equity, current ratio, and interest coverage--that could later feed such models if evaluated data were available.
+
+Structured disclosure through XBRL has changed the regulatory filing landscape by making many reported values machine-readable. The U.S. SEC has discussed tagging quality, scale handling, context selection, and custom-tag trends in XBRL data \cite{sec2026structureddata}. PRIME works on a related but less structured source: the human-readable annual-report PDF. When XBRL exists, it can provide a reference point; when it is absent or incomplete for the intended task, PDF extraction remains necessary. The two sources are therefore complementary.
+
+\subsection{Regulatory Context and Guardrails}\label{subsec:guardrails-context}
+
+Financial-analysis assistants can create regulatory risk when they move from explanation into personalized recommendations, target prices, or portfolio advice. In India, SEBI regulation limits who may offer investment advice, so an automated system must avoid presenting educational analysis as personalized counsel. PRIME addresses this through guardrails that refuse buy/sell/hold patterns, target-price requests, and portfolio-allocation queries, while also adding educational disclaimers to generated reports.
+
+This mechanism is useful, but it is not a legal compliance system. Pattern matching may miss paraphrased or multilingual requests, and the current repository does not maintain a per-session audit trail for later regulatory inspection. Section~\ref{sec:discussion} returns to these gaps.

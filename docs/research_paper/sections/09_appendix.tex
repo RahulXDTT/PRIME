@@ -1,0 +1,103 @@
+\begin{appendices}
+
+\section{Repository File Index}\label{app:fileindex}
+
+This appendix summarizes project-owned files inspected for the case study. Generated table CSVs under \texttt{data/outputs/extracts/.../tables/} are numerous and are treated as data artifacts rather than source-code modules.
+
+\subsection{Top-level and documentation files}
+
+\begin{tabularx}{\textwidth}{>{\RaggedRight\arraybackslash}p{38mm} X}
+\toprule
+File & Role \\
+\midrule
+\texttt{README.md} & Project purpose, feature list, quickstart, requirements, structure, configuration, test command, and SEBI-safety statement. \\
+\texttt{pyproject.toml} & Python package metadata, dependencies, optional extras, console script, and pytest/mypy/ruff settings. \\
+\texttt{requirements.txt} & Runtime dependency list for non-editable installation contexts. \\
+\texttt{LICENSE} & MIT license text. \\
+\texttt{.env.example} & Example environment variables for Ollama, model choice, logging, skills directory, sheets, and sandbox resources. \\
+\texttt{.github/workflows/ci.yml} & Continuous-integration workflow definition. \\
+\texttt{docs/architecture.md} & High-level pipeline diagram and module reference. \\
+\texttt{docs/presentation1.md} & Presentation source. \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Core Python package}
+
+\begin{tabularx}{\textwidth}{>{\RaggedRight\arraybackslash}p{42mm} X}
+\toprule
+File & Role \\
+\midrule
+\texttt{src/prime/agent/controller.py} & Orchestrates parse, financial extraction, sandbox metrics, report writing, and Excel generation. \\
+\texttt{src/prime/agent/state.py} & Dataclasses and enums for inputs, configuration, state, and plan steps. \\
+\texttt{src/prime/agent/guardrails.py} & Investment-advice refusal rules and disclaimer insertion. \\
+\texttt{src/prime/cli/main.py} & Typer CLI commands for chat, parsing, analysis, batch runs, trends, annotation, RAG Q\&A, plugin listing, and sheets export. \\
+\texttt{src/prime/cli/banner.py} & Rich terminal banner utilities. \\
+\texttt{src/prime/core/logging.py} & Centralized logger setup. \\
+\texttt{src/prime/core/schemas.py} & Pydantic validation schemas for extracted values, financials, ratios, table metadata, and PDF metadata. \\
+\texttt{src/prime/llm/ollama\_client.py} & Streaming and non-streaming Ollama HTTP client. \\
+\texttt{src/prime/llm/prompt\_builder.py} & Skill loading and system-prompt assembly. \\
+\texttt{src/prime/llm/skill\_router.py} & Keyword routing to Indian, SEC, IFRS, ratio, report, and Excel skill files. \\
+\texttt{src/prime/llm/llm\_extract.py} & LLM-based financial extraction and JSON repair helpers. \\
+\texttt{src/prime/plugins/\_\_init\_\_.py} & Plugin base classes and hook contracts. \\
+\texttt{src/prime/plugins/loader.py} & Plugin discovery, registration, hook execution, and failure isolation. \\
+\texttt{src/prime/tools/pdf\_tools.py} & PyMuPDF text extraction, optional OCR, pdfplumber table extraction, metadata, and parse orchestration. \\
+\texttt{src/prime/tools/financials\_tools.py} & Financial line extraction, normalization, table scoring, period handling, ratio computation, JSON save/load. \\
+\texttt{src/prime/tools/llm\_table\_tools.py} & LLM parsing helper for ambiguous CSV tables. \\
+\texttt{src/prime/tools/excel\_tools.py} & XLSX workbook generation with inputs, ratios, and summary sheets. \\
+\texttt{src/prime/tools/report\_format.py} & Indian/SEC/IFRS/US-GAAP format detection, unit detection, and synonym mappings. \\
+\texttt{src/prime/tools/rag\_tools.py} & Chunking, embeddings, cache management, retrieval, and offline answer support. \\
+\texttt{src/prime/tools/annotation\_tools.py} & PDF annotation using source-table bounding boxes and confidence colors. \\
+\texttt{src/prime/tools/sandbox\_tools.py} & Docker-based network-isolated Python execution. \\
+\texttt{src/prime/tools/sheets\_tools.py} & Google Sheets export helpers. \\
+\texttt{src/prime/dashboard/app.py} & Streamlit dashboard implementation. \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Skill files}
+
+\begin{tabularx}{\textwidth}{>{\RaggedRight\arraybackslash}p{46mm} X}
+\toprule
+File & Role \\
+\midrule
+\texttt{skills/indian\_context/sebi\_compliance.md} & SEBI-safe response boundaries and disclaimer requirements. \\
+\texttt{skills/indian\_context/ind\_as\_rules.md} & Indian Accounting Standards context and expected financial-statement concepts. \\
+\texttt{skills/indian\_context/normalize\_units.md} & Indian unit conversion guidance for crore, lakh, million, and rupee formats. \\
+\texttt{skills/global\_context/sec\_10k\_rules.md} & SEC 10-K context and US filing conventions. \\
+\texttt{skills/global\_context/ifrs\_rules.md} & IFRS reporting context. \\
+\texttt{skills/global\_context/normalize\_units\_global.md} & Global currency and unit normalization. \\
+\texttt{skills/analysis\_templates/ratio\_definitions.md} & Formula guidance for financial ratios. \\
+\texttt{skills/analysis\_templates/report\_format.md} & Report-structure guidance. \\
+\texttt{skills/analysis\_templates/excel\_model\_schema.md} & Spreadsheet model layout guidance. \\
+\texttt{skills/user\_custom/PLUGIN\_README.md} & Plugin system usage guide. \\
+\texttt{skills/user\_custom/example\_dupont\_plugin.py} & Example plugin adding DuPont-style analysis. \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Tests}
+
+\begin{tabularx}{\textwidth}{>{\RaggedRight\arraybackslash}p{40mm} X}
+\toprule
+File & Coverage theme \\
+\midrule
+\texttt{tests/test\_agent\_controller.py} & End-to-end pipeline, report sections, Excel sheets, and plan steps. \\
+\texttt{tests/test\_financials\_extract.py} & Number parsing, unit detection, periods, table scoring, extraction, ratios, persistence, malformed inputs. \\
+\texttt{tests/test\_blob\_extraction.py} & Full-text fallback extraction. \\
+\texttt{tests/test\_guardrails.py} & Advice refusal and disclaimer behavior. \\
+\texttt{tests/test\_schemas.py} & Pydantic validation. \\
+\texttt{tests/test\_rag\_tools.py} & Chunking, embeddings fallback, retrieval, cache behavior. \\
+\texttt{tests/test\_plugin\_system.py} & Plugin discovery, hook execution, chaining, and error isolation. \\
+\texttt{tests/test\_annotation\_tools.py} & Annotation helper behavior and output generation. \\
+\texttt{tests/test\_report\_format.py} & Report-format and unit detection. \\
+\texttt{tests/test\_pdf\_extract.py} & PDF parse behavior. \\
+\texttt{tests/test\_sandbox\_exec.py} & Docker sandbox execution. \\
+\texttt{tests/test\_prompt\_builder.py} & Skill loading and prompt assembly. \\
+\texttt{tests/test\_skill\_router.py} & Skill routing. \\
+\texttt{tests/test\_logging.py} & Logger setup and hierarchy. \\
+\bottomrule
+\end{tabularx}
+
+\section{Suggested Empirical Evaluation Protocol}\label{app:protocol}
+
+A future benchmark should sample annual reports across firms, years, sectors, and PDF layouts. Each report should be labelled with statement type, table boundaries, periods, units, and canonical line-item values. Recommended metrics include table-detection F1, line-item extraction precision and recall, value-normalization error, period-alignment accuracy, ratio deviation from ground truth, report-generation factuality, retrieval hit rate, and refusal accuracy under adversarial prompts.
+
+\end{appendices}

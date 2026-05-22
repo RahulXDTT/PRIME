@@ -1,0 +1,464 @@
+% Unified Springer Nature manuscript for PRIME.
+% Keep this file self-contained: no \input{...} section files.
+
+\documentclass[pdflatex,sn-mathphys-num]{sn-jnl}
+
+\usepackage{graphicx}%
+\usepackage{multirow}%
+\usepackage{amsmath,amssymb,amsfonts}%
+\usepackage{amsthm}%
+\usepackage{mathrsfs}%
+\usepackage[title]{appendix}%
+\usepackage{xcolor}%
+\usepackage{textcomp}%
+\usepackage{manyfoot}%
+\usepackage{booktabs}%
+\usepackage{algorithm}%
+\usepackage{algorithmicx}%
+\usepackage{algpseudocode}%
+\usepackage{listings}%
+\usepackage{tikz}%
+\usetikzlibrary{arrows.meta,positioning,fit,shapes.geometric,shapes.misc,calc,backgrounds,chains,matrix}%
+\usepackage{tabularx}%
+\usepackage{array}%
+\usepackage{ragged2e}%
+\usepackage{enumitem}%
+
+\theoremstyle{thmstyleone}%
+\newtheorem{theorem}{Theorem}%
+\newtheorem{proposition}[theorem]{Proposition}%
+\theoremstyle{thmstyletwo}%
+\newtheorem{example}{Example}%
+\newtheorem{remark}{Remark}%
+\theoremstyle{thmstylethree}%
+\newtheorem{definition}{Definition}%
+
+\raggedbottom
+
+\begin{document}
+
+\title[PRIME: Offline-First Financial Report Intelligence]{PRIME: An Offline-First, Guardrailed Architecture for Financial Report Intelligence, Metrics Extraction, and Auditable Analysis}
+
+\author*[1]{\fnm{Rahul} \sur{Samajpati}}\email{rahul.223901526@muj.manipal.edu}
+\author[1]{\fnm{Divya} \sur{Thakur}}\email{divya.thakur@jaipur.manipal.edu}
+
+\affil*[1]{\orgdiv{Department of Computer Science and Engineering}, \orgname{Manipal University Jaipur}, \orgaddress{\city{Jaipur}, \state{Rajasthan}, \country{India}}}
+
+\abstract{Annual reports combine audited statements, management commentary, and statutory notes, yet they remain awkward sources for machine analysis because most of them arrive as layout-oriented PDFs. Tables shift across firms and years, headers merge, units change, and the page geometry often says more than the underlying accounting structure. This paper presents PRIME (Processing Reports for Intelligence, Metrics \& Extraction), an offline-first architecture that joins deterministic PDF parsing, heuristic financial-line extraction, and optional local large-language-model fallback in one stateful pipeline. Through a repository-level case study of the implemented system, we treat PRIME as a hybrid document-intelligence artifact rather than a benchmarked extraction model. Its generative components are deliberately constrained by schemas, provenance records, and regulatory refusal rules, so that narrative output remains subordinate to auditable evidence. PRIME produces normalized financial records, computed ratios, source-aware Markdown reports, and spreadsheet models while blocking prompt patterns associated with unauthorized investment advice. The repository also exposes important limits: no public benchmark evaluation, no formal compliance audit trail, and untested generalization across wider annual-report layouts. The contribution is therefore architectural and methodological: it explains how a working offline pipeline can be organized for auditable financial analysis and what empirical work is still needed before stronger performance claims can be made.}
+
+\keywords{Financial document intelligence, annual reports, retrieval-augmented generation, PDF table extraction, financial ratio analysis, SEBI guardrails, offline LLM systems, auditability}
+
+\maketitle
+
+\section{Introduction}\label{sec:introduction}
+
+Annual reports are still the main public record for listed companies. A single report may carry the audited balance sheet, income statement, cash flow statement, management discussion, and statutory notes, but the PDF that holds this material is usually built for reading rather than computation. One firm may split a balance sheet across two pages with merged headers; another may compress the same information into a dense table and report values in a different unit. Small layout choices like these make automated extraction fragile unless the system treats the document as both a visual object and a financial record.
+
+The practical difficulty is not one problem but several connected ones. The system first has to recover document layout by separating narrative text from tables, locating table boundaries, and keeping cell relationships intact. It then has to normalize line items whose labels vary across companies, such as ``Total Revenue'', ``Revenue from Operations'', and ``Net Sales'', while also handling lakhs, crores, millions, and signs expressed through parentheses. Finally, every extracted figure must remain checkable: a reader should be able to trace a ratio or reported value back to the page and table that produced it, rather than relying on a fluent explanation with no visible evidence.
+
+PRIME (Processing Reports for Intelligence, Metrics \& Extraction) was built around that audit-first view of financial document analysis. The version examined here is a working software artifact for Indian company annual reports, with modules for extraction, validation, reporting, interface access, and governance. Its core pipeline moves through five stages: PDF parsing, financial-structure extraction, optional sandbox computation, report writing, and optional Excel generation.
+
+The research question is:
+
+\begin{quote}
+\textbf{RQ:} How can an offline-first, guardrailed software architecture convert heterogeneous annual-report PDFs into auditable financial metrics and user-facing analytical artifacts while restricting unsupported investment-advice behavior?
+\end{quote}
+
+We answer the question through a repository-level case study rather than a benchmark experiment. The repository does not contain the labelled dataset or comparative results required to claim that PRIME outperforms other systems. The contribution is instead an architectural and methodological account of an implemented artifact. Specifically:
+
+\begin{enumerate}[leftmargin=2em]
+    \item We index the PRIME source files, generated artifacts, tests, skill definitions, and interface layers as a reproducible software-research object.
+    \item We formalize the five-stage analysis pipeline and its auxiliary subsystems: retrieval-augmented generation (RAG), plugins, annotations, spreadsheet models, and dashboard.
+    \item We situate the design against work on retrieval-augmented generation, Transformer-based language models, PDF table extraction, structured disclosure, and financial-ratio analysis.
+    \item We identify limitations and future work without overstating empirical performance.
+\end{enumerate}
+
+A central design claim follows from this framing: PRIME is not a chatbot placed on top of PDFs. It is a hybrid document-intelligence system in which deterministic parsers and typed schemas carry the main evidentiary burden, while local LLM calls act as bounded fallback for ambiguous structures. In financial settings, traceability matters more than stylistically smooth prose, so the architecture gives priority to source-linked artifacts before narrative explanation.
+
+The analysis covers the repository as inspected on 11 May 2026. It does not include deployment telemetry, user studies, legal review, or comparisons with proprietary systems outside the visible codebase.
+
+\section{Background and Related Work}\label{sec:background}
+
+\subsection{Large Language Models and Retrieval Augmentation}\label{subsec:llm-rag}
+
+Transformer architectures shifted sequence modelling away from recurrent processing and toward attention-only computation, forming the technical base for many contemporary language models \cite{vaswani2017attention}. Retrieval-augmented generation (RAG) adds an external memory layer by conditioning generated text on retrieved passages. Lewis et al. showed that RAG can improve factual specificity and support provenance because responses can be tied to identifiable source material \cite{lewis2020rag}. PRIME applies the same idea at the application level: extracted report text is chunked, embedded, cached, and retrieved through cosine similarity for report-specific question answering.
+
+Agentic LLM frameworks extend this pattern by allowing models to interleave reasoning steps with tool calls. Yao et al.'s ReAct demonstrated that such interleaving can reduce hallucination and improve interpretability when external tools are part of the task \cite{yao2023react}. PRIME deliberately takes a narrower route. It does not give the model open-ended tool access; instead, it defines fixed pipeline stages, optional LLM fallback, and sandboxed computation. That restriction reflects the financial setting, where reproducibility and bounded behavior are more valuable than flexible but hard-to-audit agency.
+
+\subsection{PDF Extraction and Table Recovery}\label{subsec:pdf-extraction}
+
+PDF is a presentation format, not a semantic data container. Extracting financial data from it therefore calls for two different kinds of reading: fast text extraction for narrative sections and geometry-aware parsing for tables. PRIME uses PyMuPDF for high-throughput text extraction and page-level manipulation \cite{pymupdf2026docs}, while pdfplumber identifies line segments, intersections, and cell boundaries for table recovery \cite{pdfplumber2026github}. This pairing reflects a practical compromise: text pages need speed, but financial tables need spatial reasoning.
+
+Research and tools for financial-table extraction span both heuristic and learning-based approaches. PRIME currently stays closer to the heuristic side by relying on pdfplumber's geometry analysis. The benefit is inspectability; the cost is that unusual layouts may require new rules or future model-assisted recovery.
+
+\subsection{Financial-Ratio Analysis and Structured Disclosure}\label{subsec:financial-ratios}
+
+Financial-ratio analysis has long served as a compact way to read firm performance and risk. Altman showed that combinations of accounting ratios can separate failing firms from surviving ones \cite{altman1968financial}. Ohlson later treated the problem probabilistically by linking ratios to logit-based bankruptcy prediction \cite{ohlson1980financial}. PRIME does not build predictive models. It computes descriptive ratios--including net margin, return on equity, return on assets, debt-to-equity, current ratio, and interest coverage--that could later feed such models if evaluated data were available.
+
+Structured disclosure through XBRL has changed the regulatory filing landscape by making many reported values machine-readable. The U.S. SEC has discussed tagging quality, scale handling, context selection, and custom-tag trends in XBRL data \cite{sec2026structureddata}. PRIME works on a related but less structured source: the human-readable annual-report PDF. When XBRL exists, it can provide a reference point; when it is absent or incomplete for the intended task, PDF extraction remains necessary. The two sources are therefore complementary.
+
+\subsection{Regulatory Context and Guardrails}\label{subsec:guardrails-context}
+
+Financial-analysis assistants can create regulatory risk when they move from explanation into personalized recommendations, target prices, or portfolio advice. In India, SEBI regulation limits who may offer investment advice, so an automated system must avoid presenting educational analysis as personalized counsel. PRIME addresses this through guardrails that refuse buy/sell/hold patterns, target-price requests, and portfolio-allocation queries, while also adding educational disclaimers to generated reports.
+
+This mechanism is useful, but it is not a legal compliance system. Pattern matching may miss paraphrased or multilingual requests, and the current repository does not maintain a per-session audit trail for later regulatory inspection. Section~\ref{sec:discussion} returns to these gaps.
+
+\section{Methodology}\label{sec:methodology}
+
+\subsection{Research Design}\label{subsec:research-design}
+
+This study uses an artifact-centered, repository-level case-study method. The unit of analysis is the PRIME workspace as inspected on 11 May 2026. The inspection covers project-owned source files, documentation, skill definitions, tests, and generated sample outputs. Virtual environments, caches, compiled bytecode, and package-management byproducts are excluded because they do not define the system's behavior.
+
+\subsection{Evidence Sources}\label{subsec:evidence-sources}
+
+The analysis draws on five evidence categories:
+
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{Project documentation:} architectural descriptions, configuration examples, and package metadata.
+    \item \textbf{Source code:} modules responsible for orchestration, PDF parsing, financial extraction, validation, reporting, local LLM use, RAG, plugins, sandboxing, annotation, and export.
+    \item \textbf{Skills and prompts:} Markdown instruction files for Indian reporting context, global reporting context, ratio definitions, report format, spreadsheet layout, and user extension points.
+    \item \textbf{Tests:} pytest files used to infer expected behavior and identify which edge cases the developers considered important enough to encode.
+    \item \textbf{Generated artifacts:} sample outputs including extracted text, tables, structured financial JSON, ratios, sandbox metrics, annotated PDFs, reports, and Excel workbooks.
+\end{enumerate}
+
+\subsection{Analytical Procedure}\label{subsec:analytical-procedure}
+
+The work proceeded in four stages. Project-owned files were first grouped by functional role. Source modules were then inspected to locate the boundaries between orchestration, extraction, intelligence, governance, and interface layers. Test cases were mapped to functional claims so that implemented behavior could be separated from aspirational intent. Finally, external sources were consulted for RAG, Transformers, agentic tool use, PDF extraction, software libraries, and financial-ratio analysis.
+
+\subsection{What Was Excluded}\label{subsec:excluded}
+
+The repository includes generated sample outputs, but not a benchmark dataset with ground-truth labels for extraction accuracy. It also reports no precision, recall, latency, or cost measurements across a multi-report sample. For that reason, the paper does not draw statistical conclusions about performance. Claims about correctness are limited to what the implementation and tests support.
+
+\section{System Architecture}\label{sec:architecture}
+
+PRIME is organized as a five-stage pipeline: PDF parsing, financial-structure extraction, optional sandbox computation, report writing, and optional Excel generation. Figure~\ref{fig:pipeline} gives the main data flow. The controller keeps these stages in order and passes state from one step to the next. The more important architectural point is the sequence in which evidence is created: text and tables come before financial records, financial records before ratios, and structured artifacts before user-facing explanation.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    node distance=7mm,
+    block/.style={rectangle, rounded corners=2mm, draw=black!70, fill=blue!7, minimum width=60mm, minimum height=8mm, align=center, font=\small},
+    store/.style={rectangle, rounded corners=2mm, draw=black!70, fill=orange!10, minimum width=52mm, minimum height=7mm, align=center, font=\scriptsize},
+    arrow/.style={-{Latex[length=2.5mm]}, thick, draw=black!70}
+]
+\node[block, fill=gray!10] (pdf) {Annual-report PDF};
+\node[block, below=of pdf] (parse) {PDF parsing with PyMuPDF and pdfplumber};
+\node[store, right=9mm of parse] (extracts) {text.md, CSV tables, metadata};
+\node[block, below=of parse] (fin) {Financial-structure extraction};
+\node[store, right=9mm of fin] (json) {financials.json, ratios.json, table index};
+\node[block, below=of fin] (sandbox) {Optional sandbox computation};
+\node[block, below=of sandbox] (report) {Report writing and optional Excel generation};
+\node[store, right=9mm of report] (outputs) {report.md, workbook.xlsx, sandbox metrics};
+
+\draw[arrow] (pdf) -- (parse);
+\draw[arrow] (parse) -- (fin);
+\draw[arrow] (fin) -- (sandbox);
+\draw[arrow] (sandbox) -- (report);
+\draw[arrow] (parse) -- (extracts);
+\draw[arrow] (fin) -- (json);
+\draw[arrow] (report) -- (outputs);
+\end{tikzpicture}
+\caption{PRIME's primary analysis pipeline. Deterministic extraction and schema-bound JSON artifacts form the core, while optional LLM and sandbox steps remain bounded by pipeline state.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Layered Decomposition}\label{subsec:layered-decomposition}
+
+Figure~\ref{fig:layers} shows PRIME as a layered system. The user layer contains the CLI, dashboard, and website surfaces. The orchestration layer maintains pipeline state and execution steps. The extraction layer turns PDFs into text, tables, financial records, ratios, and annotations. Local LLM calls, skill routing, and RAG sit in the intelligence layer, while guardrails, schemas, plugins, sandbox boundaries, and logging form the governance layer.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    layer/.style={rectangle, rounded corners=2mm, draw=black!70, minimum width=72mm, minimum height=9mm, align=center, font=\small},
+    node distance=5mm
+]
+\node[layer, fill=purple!8] (u) {User interfaces\\CLI, dashboard, website};
+\node[layer, fill=blue!8, below=of u] (o) {Orchestration and state\\controller, state, plan steps};
+\node[layer, fill=green!8, below=of o] (e) {Extraction, modelling, and reporting\\PDF tools, financials, Excel, annotation};
+\node[layer, fill=orange!10, below=of e] (i) {LLM and retrieval intelligence\\Ollama, skill router, prompt builder, RAG};
+\node[layer, fill=red!7, below=of i] (g) {Governance and extensibility\\guardrails, schemas, plugins, sandbox, logging};
+\draw[-{Latex[length=2.5mm]}, thick, draw=black!60] (u) -- (o);
+\draw[-{Latex[length=2.5mm]}, thick, draw=black!60] (o) -- (e);
+\draw[-{Latex[length=2.5mm]}, thick, draw=black!60] (e) -- (i);
+\draw[-{Latex[length=2.5mm]}, thick, draw=black!60] (i) -- (g);
+\end{tikzpicture}
+\caption{Layered decomposition of PRIME. Interface concerns, pipeline orchestration, extraction logic, LLM/RAG services, and governance mechanisms are kept separate.}
+\label{fig:layers}
+\end{figure}
+
+The layers create a directional dependency. Extraction results can feed intelligence and governance, but governance does not depend on intelligence. As a result, the audit path remains deterministic even when LLM assistance is enabled.
+
+\subsection{Pipeline State and Artifacts}\label{subsec:pipeline-artifacts}
+
+The pipeline state object carries paths and intermediate data across stages. Keeping state explicit, rather than hiding it in global variables, reduces accidental dependencies and supports repeatable artifact generation from the same input. Table~\ref{tab:artifacts} summarizes the main persistent artifacts.
+
+\begin{table}[t]
+\caption{Core generated artifacts and their analytical purpose.}\label{tab:artifacts}
+\centering
+\begin{tabularx}{\textwidth}{>{\RaggedRight\arraybackslash}p{30mm} >{\RaggedRight\arraybackslash}p{22mm} X}
+\toprule
+Artifact & Format & Purpose \\
+\midrule
+\texttt{text.md} & Markdown & Page-delimited extracted text for full-text fallback and RAG indexing. \\
+\texttt{tables/*.csv} & CSV & One file per detected table, consumed by heuristic line-item extraction. \\
+\texttt{meta.json} & JSON & Page count, table count, input/output paths, and document hash. \\
+\texttt{financials.json} & JSON & Normalized line items with periods, units, confidence scores, and provenance. \\
+\texttt{ratios.json} & JSON & Computed profitability, return, liquidity, and leverage ratios. \\
+\texttt{tables\_index.json} & JSON & Table dimensions, density, page references, and statement-type signals. \\
+\texttt{sandbox\_metrics.json} & JSON & Optional table statistics from a network-isolated Docker container. \\
+\texttt{*\_report.md} & Markdown & User-facing financial analysis report with source traceability and disclaimers. \\
+\texttt{*\_model.xlsx} & XLSX & Spreadsheet model with inputs, ratios, and summary sheets. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Implementation Analysis}\label{sec:implementation}
+
+\subsection{Agent Controller and Execution Plan}\label{subsec:controller-plan}
+
+The controller constructs an execution plan in which parsing and financial structuring are mandatory, sandbox computation is optional, report writing is mandatory, and Excel generation is optional. Algorithm~\ref{alg:pipeline} gives the complete pipeline.
+
+\begin{algorithm}[t]
+\caption{PRIME analysis pipeline}\label{alg:pipeline}
+\begin{algorithmic}[1]
+\Require PDF path, output directories, company name, flags for OCR, sandboxing, and Excel
+\State Create \texttt{AgentState} from inputs and configuration
+\State Extract text using PyMuPDF; extract tables and bounding boxes using pdfplumber
+\State Write \texttt{text.md}, table CSVs, \texttt{tables\_bbox.json}, and \texttt{meta.json}
+\State Build a table index with dimensions, density, page, and statement-type signals
+\State Extract financial line items from tables using deterministic patterns
+\State If critical fields are missing, search full extracted text as fallback
+\State If ambiguity remains and LLM support is enabled, call local LLM extraction
+\State Normalize periods, units, values, source pages, and confidence scores
+\State Compute ratios from structured financials
+\State Run plugin hooks for extraction, ratios, and report lines when available
+\If{sandboxing is enabled}
+    \State Execute bounded Python metrics code in a Docker container without network
+\EndIf
+\State Generate a Markdown report with source traceability and disclaimer
+\If{Excel generation is enabled}
+    \State Generate an XLSX workbook with inputs, ratios, and summary sheets
+\EndIf
+\State \Return paths to extract directory, report, JSON outputs, sandbox metrics, and workbook
+\end{algorithmic}
+\end{algorithm}
+
+Given the same input and configuration flags, the plan is deterministic. The only non-deterministic path appears when LLM fallback is used, since a model call may vary across runs. PRIME confines that variability to one step and then subjects the result to JSON schema validation in the extraction module.
+
+\subsection{Financial Extraction}\label{subsec:financial-extraction}
+
+The financial extraction layer represents tables, extracted values, periods, financial results, and ratios as typed records. It is responsible for number parsing, unit detection, year detection, table-type scoring, table indexing, and ratio computation. These implementation details are not incidental: annual reports frequently mix Indian and Western number formats, show negative values inside parentheses, and use different labels for the same accounting concept.
+
+Extraction therefore proceeds in tiers:
+
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{Table heuristics:} statement-type scoring and line-item pattern matching applied to extracted CSV tables.
+    \item \textbf{Text fallback:} full extracted text is searched when table extraction misses critical balance-sheet or cash-flow values.
+    \item \textbf{LLM fallback:} ambiguous tables can be sent to an Ollama-backed parser that returns schema-constrained JSON.
+\end{enumerate}
+
+This ordering prioritizes reproducibility. Deterministic extraction handles common cases, while generation is reserved for gaps left by rule-based methods. The distinction matters during review: a heuristically extracted value has a clearer provenance trail, whereas an LLM-assisted value carries a confidence score that signals greater uncertainty.
+
+\subsection{Skill Routing and Local LLM Use}\label{subsec:skill-routing}
+
+The LLM subsystem uses Ollama for local model hosting, which fits PRIME's offline-first design goal \cite{ollama2026}. Prompt construction is organized through Markdown skill files covering reporting context, ratio definitions, report format, spreadsheet layout, and user extensions. A skill router selects relevant materials by matching prompt keywords against the skill definitions.
+
+The mechanism is intentionally plain. A developer or auditor can inspect which skill files were included for a given prompt, unlike systems that rely on learned retrieval over instruction embeddings. The trade-off is reduced adaptiveness: keyword rules can miss relevant context or include weakly related context when the prompt vocabulary differs from the skill file wording.
+
+\subsection{RAG Subsystem}\label{subsec:rag}
+
+The RAG subsystem divides extracted text into overlapping windows, attaches each chunk to its source page, computes embeddings through Ollama or a fallback sentence-transformer/TF-IDF pipeline, caches the index, and retrieves top-ranked chunks with cosine similarity. Figure~\ref{fig:rag} shows this retrieval path.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    block/.style={rectangle, rounded corners=2mm, draw=black!70, fill=teal!8, minimum width=56mm, minimum height=8mm, align=center, font=\small},
+    arrow/.style={-{Latex[length=2.5mm]}, thick, draw=black!70},
+    node distance=6mm
+]
+\node[block] (text) {Extracted report text};
+\node[block, below=of text] (chunks) {Chunking into page-attributed windows};
+\node[block, below=of chunks] (embed) {Embedding and cached RAG index};
+\node[block, below=of embed] (query) {User query and query embedding};
+\node[block, below=of query] (rank) {Cosine ranking over report chunks};
+\node[block, below=of rank] (answer) {Contextual answer with source references};
+\draw[arrow] (text) -- (chunks);
+\draw[arrow] (chunks) -- (embed);
+\draw[arrow] (embed) -- (query);
+\draw[arrow] (query) -- (rank);
+\draw[arrow] (rank) -- (answer);
+\end{tikzpicture}
+\caption{RAG path for report-specific Q\&A. Retrieval is limited to chunks extracted from the analysed document.}
+\label{fig:rag}
+\end{figure}
+
+Retrieval is limited to extracted document chunks rather than the open web. This constraint keeps answers tied to the annual report under analysis and avoids importing external financial commentary that could introduce factual errors or unlicensed advice.
+
+\subsection{Guardrails and Compliance Behavior}\label{subsec:guardrails}
+
+The guardrail module evaluates user prompts before interactive chat responses are produced. It blocks patterns associated with buy/sell/hold advice, target prices, portfolio allocation, and derivatives recommendations. The report generator also inserts educational disclaimers stating that the output is not investment advice.
+
+This is a first line of defence, not a formal legal-compliance guarantee. Pattern-based refusals can miss paraphrased or multilingual requests, and the current implementation does not create a per-session compliance audit log. These remain engineering and legal-review gaps.
+
+\subsection{Interfaces and Deployment Surfaces}\label{subsec:interfaces}
+
+PRIME exposes the same extracted artifacts through several interaction surfaces. The command-line interface is the most complete, while the dashboard, spreadsheet export, and website serve different review and presentation contexts \cite{typer2026,streamlit2026,openpyxl2024,nextjs2026}. These interfaces are not the paper's main contribution. Their role is to make one pipeline state available through command-line, browser-based, spreadsheet, and web-facing views.
+
+\section{Evaluation}\label{sec:evaluation}
+
+\subsection{Repository-Level Coverage}\label{subsec:repository-coverage}
+
+The test suite includes unit and integration-style tests for the controller pipeline, PDF extraction, financial parsing, blob fallback extraction, report-format detection, guardrails, schemas, RAG chunking and retrieval, sandbox execution, plugins, annotation, prompt building, skill routing, and logging. This breadth suggests that validation, edge-case handling, and failure isolation were treated as core design concerns rather than late additions.
+
+Table~\ref{tab:tests} summarizes the observed test coverage by functional area.
+
+\begin{table}[t]
+\caption{Observed verification coverage from the test suite.}\label{tab:tests}
+\centering
+\begin{tabularx}{\textwidth}{>{\RaggedRight\arraybackslash}p{34mm} X}
+\toprule
+Area & Verified behavior \\
+\midrule
+Controller pipeline & End-to-end path, report sections, Excel generation, mandatory financial-structure step. \\
+Financial extraction & Number parsing, unit detection, year detection, table scoring, JSON persistence, ratio computation, malformed CSV handling, missing directory handling. \\
+Guardrails & Refusal of investment-advice prompts; idempotent disclaimer insertion. \\
+RAG & Chunk construction, source attribution, cosine similarity ranking, top-$k$ retrieval, cache reuse, model mismatch rebuilding, missing-text failure. \\
+Plugins & Function-based and class-based plugins, chained hooks, private-file skipping, corrupt-plugin isolation, passthrough behavior. \\
+Schemas & Pydantic validation for financials, ratios, table metadata, and confidence bounds. \\
+Annotation and sandbox & PDF annotation output, metric color assignment, Docker command execution, sandbox failure surfaces. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Functional Assessment}\label{subsec:functional-assessment}
+
+On the basis of repository evidence, PRIME implements the following functions:
+
+\begin{itemize}[leftmargin=2em]
+    \item parses PDFs into text, tables, metadata, and bounding-box artifacts;
+    \item extracts financial line items into structured JSON with period and provenance information;
+    \item computes common descriptive financial ratios;
+    \item generates Markdown reports and Excel workbooks;
+    \item supports optional local LLM extraction and RAG-based report Q\&A;
+    \item enforces prompt-level refusal rules for regulated advice categories;
+    \item supports custom plugin hooks without requiring core-code modification.
+\end{itemize}
+
+\subsection{What Cannot Be Claimed}\label{subsec:nonclaims}
+
+The repository does not contain a labelled benchmark set, extraction accuracy scores, latency measurements, comparative baselines, user studies, or legal validation by a regulatory expert. The defensible claim is therefore architectural readiness for controlled experiments, not production-grade accuracy across the broader population of annual reports. Any stronger empirical claim would require evidence that is not currently present.
+
+\subsection{Qualitative Criteria}\label{subsec:qualitative-criteria}
+
+Table~\ref{tab:criteria} summarizes what the inspected repository establishes for each architectural goal. The assessment is descriptive rather than scored because the repository does not include benchmark data or user-study evidence.
+
+\begin{table}[t]
+\caption{Qualitative assessment of architectural goals.}\label{tab:criteria}
+\centering
+\begin{tabularx}{\textwidth}{>{\RaggedRight\arraybackslash}p{28mm} X X}
+\toprule
+Criterion & Repository evidence & Remaining gap \\
+\midrule
+Auditability & Extracted values carry source pages, table references, and confidence scores. & No immutable audit ledger or review trail exists. \\
+Offline capability & Local PDF extraction and Ollama-backed LLM use minimize cloud dependency. & Google Sheets export remains an external integration. \\
+Extensibility & Plugin hooks and Markdown skills are defined extension points. & Hot reloading, plugin versioning, and plugin trust policies are not implemented. \\
+Safety & Regex guardrails and disclaimers are present. & Paraphrase robustness, multilingual prompts, and compliance audit logs remain gaps. \\
+Scalability & Batch and trend CLI commands exist. & Orchestration is sequential and single-machine. \\
+Evaluation maturity & Unit and integration-style tests cover many subsystems. & No public extraction benchmark or statistical performance report is included. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Why a Hybrid Pipeline}\label{subsec:hybrid-pipeline}
+
+Financial documents reward conservative engineering. A purely generative system may produce a fluent summary while misquoting a number, inventing a ratio, or dropping the source context. The risk is familiar in LLM work: unconstrained generation can hallucinate facts, and in finance even a swapped sign or fabricated ratio can change the interpretation of a company.
+
+PRIME reduces this risk by putting deterministic artifacts and typed validation at the center of the pipeline. LLM calls are present, but they are bounded by extraction tasks, skill prompts, and JSON schema expectations. This separates evidence extraction, which is deterministic and traceable, from narrative explanation, which is generated but constrained. If the two conflict, the deterministic artifact takes precedence.
+
+\subsection{Trade-Offs}\label{subsec:tradeoffs}
+
+The architecture makes several trade-offs. Offline-first deployment improves privacy and reduces dependence on external API availability, but local models may handle ambiguous table structures less effectively than larger hosted models. Heuristic extraction improves reproducibility, although financial statements vary across industries, years, auditors, and geographies; rules tuned on one corpus may not transfer cleanly to another. Skill routing is transparent and auditable, but keyword matching is less adaptive than learned retrieval over instruction embeddings. Docker sandboxing improves execution isolation while adding an operational dependency that may be inconvenient in some deployments.
+
+\subsection{Threats to Validity}\label{subsec:threats}
+
+The analysis is limited to what the repository reveals. PRIME was not evaluated against a multi-company, multi-year labelled corpus. Generated sample artifacts show feasibility, but they cannot establish generalization. The regulatory discussion is technical rather than legal; it describes guardrail mechanisms without certifying compliance with any specific regulation. The inspection also did not include large-scale benchmark runs or adversarial prompt evaluations, so robustness under attack remains untested.
+
+\subsection{Future Work}\label{subsec:future-work}
+
+Several next steps follow from these limits:
+
+\begin{itemize}[leftmargin=2em]
+    \item a labelled benchmark of annual-report tables and line items, with table-detection F1, line-item extraction precision and recall, value-normalization error, period-alignment accuracy, and ratio deviation from ground truth;
+    \item per-session compliance audit logging that records prompts, refusals, disclaimers, and generated reports for later regulatory review;
+    \item asynchronous or distributed batch processing to test scalability beyond single-machine sequential execution;
+    \item stronger prompt-injection defenses for extracted document text, which may itself contain adversarial content;
+    \item human-in-the-loop review interfaces for low-confidence extractions, allowing domain experts to correct errors before they propagate to reports;
+    \item comparison with XBRL-based extraction where structured filings exist, to quantify the accuracy gap between PDF-based and structured-data pipelines;
+    \item richer provenance tracking, including cell-level source attribution and versioned artifact histories.
+\end{itemize}
+
+\section{Conclusion}\label{sec:conclusion}
+
+PRIME demonstrates a practical architecture for offline-first financial-report intelligence. Its contribution is not a new neural model but an integration pattern: deterministic PDF extraction, financial normalization, ratio computation, local LLM fallback, RAG-based question answering, plugin extensibility, sandboxed computation, and regulatory guardrails are connected through an explicit stateful pipeline. That design fits annual-report analysis because traceability and bounded behavior are central requirements.
+
+Repository evidence supports a focused architectural claim: PRIME is a modular, test-covered prototype for auditable financial-document processing. It does not yet support broad empirical claims about extraction accuracy across diverse reports. The next research step is benchmark-driven evaluation, followed by compliance logging, scalability improvements, and human verification workflows.
+
+\backmatter
+
+\bmhead{Supplementary information}
+
+Appendix~\ref{app:evidence-index} is retained as a reproducibility aid. The detailed file-index tables may be moved to supplementary material if the target venue requires a shorter manuscript.
+
+\bmhead{Acknowledgements}
+
+To be completed by the authors before submission.
+
+\section*{Declarations}
+
+\noindent\textbf{Funding} No funding was received for conducting this study.\\
+\textbf{Conflict of interest/Competing interests} The authors declare no competing interests for this manuscript draft.\\
+\textbf{Ethics approval and consent to participate} Not applicable.\\
+\textbf{Consent for publication} Not applicable.\\
+\textbf{Data availability} The analysis is based on the inspected PRIME repository and publicly accessible cited documentation and literature.\\
+\textbf{Materials availability} Not applicable.\\
+\textbf{Code availability} The PRIME project source code is publicly available in the project repository.\\
+\textbf{Author contribution} Rahul Samajpati is the main author and led the software implementation, repository preparation, analysis, and manuscript drafting. Dr. Divya Thakur provided academic supervision, methodological guidance, and manuscript review.
+
+\begin{appendices}
+
+\section{Repository Evidence Index}\label{app:evidence-index}
+
+This appendix supports reproducibility rather than the main argument. It identifies the source categories inspected for the repository-level case study. Detailed file tables are useful for auditability, but they can be treated as supplementary material if the final manuscript must be shortened.
+
+\subsection{Top-Level and Documentation Files}\label{app:top-level-files}
+
+\begin{tabularx}{\textwidth}{>{\RaggedRight\arraybackslash}p{38mm} X}
+\toprule
+File & Role \\
+\midrule
+\texttt{README.md} & Project purpose, feature list, quickstart, requirements, structure, configuration, test command, and SEBI-safety statement. \\
+\texttt{pyproject.toml} & Python package metadata, dependencies, optional extras, console script, and pytest/mypy/ruff settings. \\
+\texttt{requirements.txt} & Runtime dependency list for non-editable installation contexts. \\
+\texttt{LICENSE} & MIT license text. \\
+\texttt{.env.example} & Example environment variables for Ollama, model choice, logging, skills directory, sheets, and sandbox resources. \\
+\texttt{.github/workflows/ci.yml} & Continuous-integration workflow definition. \\
+\texttt{docs/architecture.md} & High-level pipeline diagram and module reference. \\
+\texttt{docs/presentation1.md} & Presentation source. \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Prompt and Test Evidence}\label{app:prompt-test-evidence}
+
+The inspected repository also contains domain skill files and tests that support the case-study claims. The skill files cover Indian reporting context, global reporting context, ratio definitions, report formatting, spreadsheet layout, and user extension points. The test suite covers the controller pipeline, financial extraction, guardrails, schemas, RAG retrieval, plugins, annotation, sandbox execution, prompt construction, skill routing, and logging. These artifacts were used as supporting evidence, but the detailed file-by-file listing is omitted here to keep the appendix readable in the Springer layout.
+
+\section{Suggested Empirical Evaluation Protocol}\label{app:evaluation-protocol}
+
+A future benchmark should sample annual reports across firms, years, sectors, and PDF layouts. Each report should be labelled with statement type, table boundaries, periods, units, and canonical line-item values. A practical evaluation protocol would report table-detection F1, line-item extraction precision and recall, value-normalization error, period-alignment accuracy, ratio deviation from ground truth, report-generation factuality, retrieval hit rate, and refusal accuracy under adversarial prompts. These metrics are proposed as a starting protocol for PRIME, not as evidence already produced by the current repository.
+
+\end{appendices}
+
+\bibliography{sn-bibliography}
+
+\end{document}

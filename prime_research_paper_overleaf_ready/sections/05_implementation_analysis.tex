@@ -1,0 +1,91 @@
+\section{Implementation Analysis}\label{sec:implementation}
+
+\subsection{Agent Controller and Execution Plan}\label{subsec:controller-plan}
+
+The controller constructs an execution plan in which parsing and financial structuring are mandatory, sandbox computation is optional, report writing is mandatory, and Excel generation is optional. Algorithm~\ref{alg:pipeline} gives the complete pipeline.
+
+\begin{algorithm}[t]
+\caption{PRIME analysis pipeline}\label{alg:pipeline}
+\begin{algorithmic}[1]
+\Require PDF path, output directories, company name, flags for OCR, sandboxing, and Excel
+\State Create \texttt{AgentState} from inputs and configuration
+\State Extract text using PyMuPDF; extract tables and bounding boxes using pdfplumber
+\State Write \texttt{text.md}, table CSVs, \texttt{tables\_bbox.json}, and \texttt{meta.json}
+\State Build a table index with dimensions, density, page, and statement-type signals
+\State Extract financial line items from tables using deterministic patterns
+\State If critical fields are missing, search full extracted text as fallback
+\State If ambiguity remains and LLM support is enabled, call local LLM extraction
+\State Normalize periods, units, values, source pages, and confidence scores
+\State Compute ratios from structured financials
+\State Run plugin hooks for extraction, ratios, and report lines when available
+\If{sandboxing is enabled}
+    \State Execute bounded Python metrics code in a Docker container without network
+\EndIf
+\State Generate a Markdown report with source traceability and disclaimer
+\If{Excel generation is enabled}
+    \State Generate an XLSX workbook with inputs, ratios, and summary sheets
+\EndIf
+\State \Return paths to extract directory, report, JSON outputs, sandbox metrics, and workbook
+\end{algorithmic}
+\end{algorithm}
+
+Given the same input and configuration flags, the plan is deterministic. The only non-deterministic path appears when LLM fallback is used, since a model call may vary across runs. PRIME confines that variability to one step and then subjects the result to JSON schema validation in the extraction module.
+
+\subsection{Financial Extraction}\label{subsec:financial-extraction}
+
+The financial extraction layer represents tables, extracted values, periods, financial results, and ratios as typed records. It is responsible for number parsing, unit detection, year detection, table-type scoring, table indexing, and ratio computation. These implementation details are not incidental: annual reports frequently mix Indian and Western number formats, show negative values inside parentheses, and use different labels for the same accounting concept.
+
+Extraction therefore proceeds in tiers:
+
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{Table heuristics:} statement-type scoring and line-item pattern matching applied to extracted CSV tables.
+    \item \textbf{Text fallback:} full extracted text is searched when table extraction misses critical balance-sheet or cash-flow values.
+    \item \textbf{LLM fallback:} ambiguous tables can be sent to an Ollama-backed parser that returns schema-constrained JSON.
+\end{enumerate}
+
+This ordering prioritizes reproducibility. Deterministic extraction handles common cases, while generation is reserved for gaps left by rule-based methods. The distinction matters during review: a heuristically extracted value has a clearer provenance trail, whereas an LLM-assisted value carries a confidence score that signals greater uncertainty.
+
+\subsection{Skill Routing and Local LLM Use}\label{subsec:skill-routing}
+
+The LLM subsystem uses Ollama for local model hosting, which fits PRIME's offline-first design goal \cite{ollama2026}. Prompt construction is organized through Markdown skill files covering reporting context, ratio definitions, report format, spreadsheet layout, and user extensions. A skill router selects relevant materials by matching prompt keywords against the skill definitions.
+
+The mechanism is intentionally plain. A developer or auditor can inspect which skill files were included for a given prompt, unlike systems that rely on learned retrieval over instruction embeddings. The trade-off is reduced adaptiveness: keyword rules can miss relevant context or include weakly related context when the prompt vocabulary differs from the skill file wording.
+
+\subsection{RAG Subsystem}\label{subsec:rag}
+
+The RAG subsystem divides extracted text into overlapping windows, attaches each chunk to its source page, computes embeddings through Ollama or a fallback sentence-transformer/TF-IDF pipeline, caches the index, and retrieves top-ranked chunks with cosine similarity. Figure~\ref{fig:rag} shows this retrieval path.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    block/.style={rectangle, rounded corners=2mm, draw=black!70, fill=teal!8, minimum width=56mm, minimum height=8mm, align=center, font=\small},
+    arrow/.style={-{Latex[length=2.5mm]}, thick, draw=black!70},
+    node distance=6mm
+]
+\node[block] (text) {Extracted report text};
+\node[block, below=of text] (chunks) {Chunking into page-attributed windows};
+\node[block, below=of chunks] (embed) {Embedding and cached RAG index};
+\node[block, below=of embed] (query) {User query and query embedding};
+\node[block, below=of query] (rank) {Cosine ranking over report chunks};
+\node[block, below=of rank] (answer) {Contextual answer with source references};
+\draw[arrow] (text) -- (chunks);
+\draw[arrow] (chunks) -- (embed);
+\draw[arrow] (embed) -- (query);
+\draw[arrow] (query) -- (rank);
+\draw[arrow] (rank) -- (answer);
+\end{tikzpicture}
+\caption{RAG path for report-specific Q\&A. Retrieval is limited to chunks extracted from the analysed document.}
+\label{fig:rag}
+\end{figure}
+
+Retrieval is limited to extracted document chunks rather than the open web. This constraint keeps answers tied to the annual report under analysis and avoids importing external financial commentary that could introduce factual errors or unlicensed advice.
+
+\subsection{Guardrails and Compliance Behavior}\label{subsec:guardrails}
+
+The guardrail module evaluates user prompts before interactive chat responses are produced. It blocks patterns associated with buy/sell/hold advice, target prices, portfolio allocation, and derivatives recommendations. The report generator also inserts educational disclaimers stating that the output is not investment advice.
+
+This is a first line of defence, not a formal legal-compliance guarantee. Pattern-based refusals can miss paraphrased or multilingual requests, and the current implementation does not create a per-session compliance audit log. These remain engineering and legal-review gaps.
+
+\subsection{Interfaces and Deployment Surfaces}\label{subsec:interfaces}
+
+PRIME exposes the same extracted artifacts through several interaction surfaces. The command-line interface is the most complete, while the dashboard, spreadsheet export, and website serve different review and presentation contexts \cite{typer2026,streamlit2026,openpyxl2024,nextjs2026}. These interfaces are not the paper's main contribution. Their role is to make one pipeline state available through command-line, browser-based, spreadsheet, and web-facing views.

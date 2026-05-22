@@ -1,0 +1,29 @@
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Why a Hybrid Pipeline}\label{subsec:hybrid-pipeline}
+
+Financial documents reward conservative engineering. A purely generative system may produce a fluent summary while misquoting a number, inventing a ratio, or dropping the source context. The risk is familiar in LLM work: unconstrained generation can hallucinate facts, and in finance even a swapped sign or fabricated ratio can change the interpretation of a company.
+
+PRIME reduces this risk by putting deterministic artifacts and typed validation at the center of the pipeline. LLM calls are present, but they are bounded by extraction tasks, skill prompts, and JSON schema expectations. This separates evidence extraction, which is deterministic and traceable, from narrative explanation, which is generated but constrained. If the two conflict, the deterministic artifact takes precedence.
+
+\subsection{Trade-Offs}\label{subsec:tradeoffs}
+
+The architecture makes several trade-offs. Offline-first deployment improves privacy and reduces dependence on external API availability, but local models may handle ambiguous table structures less effectively than larger hosted models. Heuristic extraction improves reproducibility, although financial statements vary across industries, years, auditors, and geographies; rules tuned on one corpus may not transfer cleanly to another. Skill routing is transparent and auditable, but keyword matching is less adaptive than learned retrieval over instruction embeddings. Docker sandboxing improves execution isolation while adding an operational dependency that may be inconvenient in some deployments.
+
+\subsection{Threats to Validity}\label{subsec:threats}
+
+The analysis is limited to what the repository reveals. PRIME was not evaluated against a multi-company, multi-year labelled corpus. Generated sample artifacts show feasibility, but they cannot establish generalization. The regulatory discussion is technical rather than legal; it describes guardrail mechanisms without certifying compliance with any specific regulation. The inspection also did not include large-scale benchmark runs or adversarial prompt evaluations, so robustness under attack remains untested.
+
+\subsection{Future Work}\label{subsec:future-work}
+
+Several next steps follow from these limits:
+
+\begin{itemize}[leftmargin=2em]
+    \item a labelled benchmark of annual-report tables and line items, with table-detection F1, line-item extraction precision and recall, value-normalization error, period-alignment accuracy, and ratio deviation from ground truth;
+    \item per-session compliance audit logging that records prompts, refusals, disclaimers, and generated reports for later regulatory review;
+    \item asynchronous or distributed batch processing to test scalability beyond single-machine sequential execution;
+    \item stronger prompt-injection defenses for extracted document text, which may itself contain adversarial content;
+    \item human-in-the-loop review interfaces for low-confidence extractions, allowing domain experts to correct errors before they propagate to reports;
+    \item comparison with XBRL-based extraction where structured filings exist, to quantify the accuracy gap between PDF-based and structured-data pipelines;
+    \item richer provenance tracking, including cell-level source attribution and versioned artifact histories.
+\end{itemize}

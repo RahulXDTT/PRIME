@@ -1,0 +1,85 @@
+\section{Implementation Analysis}\label{sec:implementation}
+
+\subsection{Agent controller and execution plan}
+
+The controller builds a plan with \texttt{PARSE\_PDF} and \texttt{STRUCTURE\_FINANCIALS} as mandatory steps, conditionally adds \texttt{SANDBOX\_COMPUTE}, always writes a report, and conditionally generates Excel. The plan can be expressed as Algorithm~\ref{alg:pipeline}.
+
+\begin{algorithm}[t]
+\caption{PRIME analysis pipeline}\label{alg:pipeline}
+\begin{algorithmic}[1]
+\Require PDF path, output directories, company name, flags for OCR, sandboxing, and Excel
+\State Create \texttt{AgentState} from inputs and configuration
+\State Extract text using PyMuPDF; extract tables and bounding boxes using pdfplumber
+\State Write \texttt{text.md}, table CSVs, \texttt{tables\_bbox.json}, and \texttt{meta.json}
+\State Build a table index with dimensions, density, page, and statement-type signals
+\State Extract financial line items from tables using deterministic patterns
+\State If critical fields are missing, search full extracted text as fallback
+\State If ambiguity remains and LLM support is enabled, call local LLM extraction
+\State Normalize periods, units, values, source pages, and confidence scores
+\State Compute ratios from structured financials
+\State Run plugin hooks for extraction, ratios, and report lines when available
+\If{sandboxing is enabled}
+    \State Execute bounded Python metrics code in a Docker container without network
+\EndIf
+\State Generate a Markdown report with source traceability and disclaimer
+\If{Excel generation is enabled}
+    \State Generate an XLSX workbook with inputs, ratios, and summary sheets
+\EndIf
+\State \Return paths to extract directory, report, JSON outputs, sandbox metrics, and workbook
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Financial extraction}
+
+The financial extraction module defines dataclasses for table metadata, extracted values, period-level data, financial results, and ratio results. Its utility functions handle number parsing, Indian and Western comma formats, parenthesized negatives, currency symbols, percentages, dashes, unit detection, year detection, table-type scoring, CSV reading, density computation, table indexing, and ratio computation. The extraction strategy is intentionally multi-tiered:
+
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{Table heuristics:} statement-type scoring and line-item patterns are applied to extracted CSV tables.
+    \item \textbf{Text fallback:} full extracted text is searched when table extraction misses critical balance-sheet or cash-flow values.
+    \item \textbf{LLM fallback:} ambiguous tables can be sent to an Ollama-backed parser that requests schema-like JSON.
+\end{enumerate}
+
+This tiered design prioritizes deterministic behavior and uses generation only when rule-based extraction is insufficient.
+
+\subsection{Skill routing and local LLM use}
+
+The LLM subsystem contains an Ollama HTTP client, a prompt builder, a skill router, and an LLM extraction helper. Ollama is used because it supports local work with open models and offline operation for mission-critical workflows \cite{ollama2026}. Skills are Markdown files organized into Indian context, global context, analysis templates, and user-custom extensions. Indian context is always included for default prompts; ratio, report, Excel, SEC, and IFRS materials are selected by keyword routing. This is a simple but transparent alternative to opaque prompt construction.
+
+\subsection{RAG subsystem}
+
+The RAG subsystem chunks extracted text into overlapping windows, attributes chunks to pages, computes embeddings using Ollama or fallback sentence-transformer/TF--IDF methods, caches the resulting index, and retrieves top-ranked chunks by cosine similarity. Figure~\ref{fig:rag} shows the retrieval path.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    block/.style={rectangle, rounded corners=2mm, draw=black!70, fill=teal!8, minimum width=28mm, minimum height=8mm, align=center, font=\small},
+    arrow/.style={-{Latex[length=3mm]}, thick, draw=black!70},
+    node distance=9mm and 12mm
+]
+\node[block] (text) {Extracted\\text.md};
+\node[block, right=of text] (chunks) {Chunking\\400-token windows};
+\node[block, right=of chunks] (embed) {Embedding\\Ollama / fallback};
+\node[block, right=of embed] (cache) {rag\_index.json\\cache};
+\node[block, below=12mm of chunks] (query) {User query};
+\node[block, right=of query] (qembed) {Query embedding};
+\node[block, right=of qembed] (rank) {Cosine ranking};
+\node[block, right=of rank] (answer) {Contextual\\answer + sources};
+\draw[arrow] (text) -- (chunks);
+\draw[arrow] (chunks) -- (embed);
+\draw[arrow] (embed) -- (cache);
+\draw[arrow] (query) -- (qembed);
+\draw[arrow] (cache) -- (rank);
+\draw[arrow] (qembed) -- (rank);
+\draw[arrow] (rank) -- (answer);
+\end{tikzpicture}
+\caption{RAG path for report-specific Q\&A. Retrieval remains bounded to extracted document chunks.}
+\label{fig:rag}
+\end{figure}
+
+\subsection{Guardrails and compliance behavior}
+
+The guardrail module evaluates user prompts before interactive chat responses. It blocks patterns associated with buy/sell/hold advice, target prices, portfolio allocation, derivatives, and similar recommendation behavior. The report generator also inserts educational and informational disclaimers. This is a practical first layer; however, it is not a formal legal-compliance proof.
+
+\subsection{Interfaces and deployment surfaces}
+
+PRIME exposes a Typer CLI for parsing PDFs, analyzing PDFs, batch runs, trend analysis, annotation, RAG Q\&A, plugin listing, and Google Sheets export; Typer is designed for type-hint-driven CLI applications with automatic help and shell completion \cite{typer2026}. It also includes a Streamlit dashboard entry point for upload-driven analysis and Q\&A; Streamlit positions itself as a Python framework for turning data scripts into shareable web apps \cite{streamlit2026}. The generated spreadsheet model is written with openpyxl, a Python library for Excel 2010 XLSX/XLSM files \cite{openpyxl2024}. A Next.js website provides a presentation layer; Next.js is a React framework for full-stack web applications \cite{nextjs2026}. The package metadata declares optional dependencies for OCR, dashboard, RAG, and Google Sheets.

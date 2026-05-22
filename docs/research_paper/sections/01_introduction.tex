@@ -1,0 +1,22 @@
+\section{Introduction}\label{sec:introduction}
+
+Financial reports are semi-structured documents: they combine narrative disclosures, audited statements, notes, graphical elements, and high-density numerical tables. Although annual reports are often distributed as PDFs, PDF is primarily a presentation format rather than a semantic data model. Consequently, financial-analysis automation must bridge at least four gaps: document-layout recovery, line-item normalization, numerical validation, and user-facing explanation.
+
+PRIME, an acronym for \emph{Processing Reports for Intelligence, Metrics \& Extraction}, addresses this problem through an offline-first architecture for annual-report analysis. The implementation inspected for this paper contains a Python package, domain skill files, a pytest suite, generated sample artifacts, a Docker sandbox, a Streamlit dashboard, and a Next.js website. The repository README characterizes PRIME as an ``offline-first, SEBI-safe financial analysis agent for Indian company annual reports,'' with features including PDF extraction, structured financials, ratio computation, report generation, Excel models, guardrails, skill routing, and sandbox execution.
+
+The research question guiding this paper is:
+
+\begin{quote}
+\textbf{RQ:} How can an offline-first, guardrailed software architecture transform heterogeneous annual-report PDFs into auditable financial metrics and user-facing analytical artifacts while limiting unsupported investment-advice behavior?
+\end{quote}
+
+This question is answered through a repository-level case study. The study does not claim that PRIME currently outperforms benchmark systems on public datasets; the repository does not include a public benchmark evaluation. Instead, the contribution is an architectural and methodological analysis of an implemented artifact. The paper makes four contributions:
+
+\begin{enumerate}[leftmargin=2em]
+    \item It indexes PRIME's source files, generated artifacts, tests, skills, and interface layers as a reproducible software-research object.
+    \item It formalizes PRIME's five-stage analysis pipeline and its auxiliary RAG, plugin, annotation, spreadsheet, and dashboard subsystems.
+    \item It situates the design in relation to retrieval-augmented generation, Transformer-based language models, PDF table extraction, structured disclosure, and financial-ratio analysis.
+    \item It identifies limitations and future work without overstating empirical performance.
+\end{enumerate}
+
+A central design claim is that PRIME is not merely a chatbot over PDFs. It is a hybrid document-intelligence system: deterministic parsers and typed schemas form the backbone, while local LLM calls are used as bounded fallback mechanisms for ambiguous structures. This is important for financial settings, where auditability and source traceability are more important than fluent but unsupported narrative generation.

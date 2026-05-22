@@ -1,4 +1,4 @@
-                                                                                                                                                                              from __future__ import annotations
+from __future__ import annotations
 import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -12,17 +12,17 @@ log = get_logger("controller")
 from prime.agent.state import AgentState, PlanStep, StepType
 from prime.tools.pdf_tools import parse_pdf
 from prime.tools.sandbox_tools import run_python_in_sandbox, SandboxError
-from prime.tools.excel_tools import create_financial_model_workbook                                                      
-from prime.tools.financials_tools import build_financials, save_financials, load_financials, load_ratios
-                                                                                                                                                               
-                                                                                       
+from prime.tools.excel_tools import create_financial_model_workbook
+from prime.tools.financials_tools import build_financials, save_financials, load_financials, load_ratios, parse_table_with_llm, detect_unit_from_text
+from prime.plugins.loader import get_registry
+
 DISCLAIMER = "Educational only. Not investment advice."
-                           
+
 @dataclass(frozen=True)
 class AgentRunResult:
     extract_dir: Path
     report_md: Path
-    sandbox_metrics_json: Optional[Path] = None                                      
+    sandbox_metrics_json: Optional[Path] = None
     excel_xlsx: Optional[Path] = None
     financials_json: Optional[Path] = None
     ratios_json: Optional[Path] = None
@@ -76,12 +76,15 @@ class AgentController:
         )
 
     def _step_parse_pdf(self, state: AgentState) -> None:
-        pdf = state.inputs.pdf_path.resolve()
-        out = state.inputs.extracts_out_dir or Path("data/outputs/extracts") / pdf.stem
-        res = parse_pdf(pdf, out)
+        """Parse the PDF to extract text, tables, and metadata."""
+        if not state.inputs.pdf_path.exists():
+            raise FileNotFoundError(f"Input PDF not found: {state.inputs.pdf_path}")
+
+        extract_dir = state.inputs.extracts_out_dir or Path("data/outputs/extracts") / state.inputs.pdf_path.stem
+        res = parse_pdf(state.inputs.pdf_path, extract_dir, use_ocr=state.config.use_ocr)
 
         state.extract_dir = res.out_dir
-        state.text_md = res.text_path
+        state.text_md = res.text_md
         state.tables_dir = res.tables_dir
         state.meta_json = res.meta_path
 
@@ -93,7 +96,39 @@ class AgentController:
         financials, ratios, tables_index = build_financials(
             state.extract_dir,
             company=state.inputs.company,
+            report_format=state.config.report_format,
         )
+
+        # ── Plugin: on_extract hook ───────────────────────────────────────
+        registry = get_registry()
+        if registry.loaded_count:
+            from dataclasses import asdict
+            from prime.tools.financials_tools import FinancialsResult, PeriodData, ExtractedValue
+            import json as _json
+            # Convert to plain dict, run hooks, write back
+            fin_dict = json.loads(json.dumps({
+                "company": financials.company,
+                "currency": financials.currency,
+                "unit": financials.unit,
+                "periods": financials.periods,
+                "data": {
+                    p: {
+                        k: ({"value": v.value, "raw_text": v.raw_text, "unit": v.unit,
+                             "source_table": v.source_table, "source_page": v.source_page,
+                             "confidence": v.confidence} if v else None)
+                        for k, v in vars(pd_obj).items() if k != "period"
+                    }
+                    for p, pd_obj in financials.data.items()
+                },
+                "warnings": financials.warnings,
+            }))
+            fin_dict = registry.run_extract_hooks(fin_dict)
+
+            # Plugin: on_ratios hook
+            ratios_dict = {"periods": ratios.periods, "ratios": ratios.ratios}
+            ratios_dict = registry.run_ratios_hooks(fin_dict, ratios_dict)
+            # Store modified ratios back onto the ratios object
+            ratios.ratios.update(ratios_dict.get("ratios", {}))
 
         fin_path, ratios_path, tables_idx_path = save_financials(
             state.extract_dir, financials, ratios, tables_index
@@ -152,8 +187,9 @@ print(out.read_text())
         meta: Dict[str, Any] = {}
         try:
             meta = json.loads(meta_text)
-        except Exception:
-            pass
+        except json.JSONDecodeError:
+            log.warning("Could not parse meta.json, report may be missing some metadata.")
+            meta = {}
 
         unit = fin.get("unit", "")
         currency = fin.get("currency", "INR")
@@ -570,6 +606,14 @@ print(out.read_text())
         L("")
         L("---")
         L("*Report generated by PRIME v1.0*")
+
+        # ── Plugin: on_report hook ────────────────────────────────────────
+        registry = get_registry()
+        if registry.loaded_count:
+            # Pass ratios as _ratios key for plugins that want it
+            plugin_state = dict(state.financials_data or {})
+            plugin_state["_ratios"] = state.ratios_data or {}
+            lines = registry.run_report_hooks(lines, plugin_state)
 
         report = "\n".join(lines) + "\n"
         out = reports / f"{pdf.stem}_report.md"

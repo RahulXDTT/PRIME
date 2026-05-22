@@ -1,0 +1,23 @@
+\section{Methodology}\label{sec:methodology}
+
+This paper uses an artifact-centered, repository-level case-study methodology and is drafted with the Springer Nature journal LaTeX structure, following Springer Nature's public LaTeX author-support guidance \cite{springer2026latex}. The object of analysis is the PRIME workspace as inspected on 11 May 2026. The inspection covered project-owned files while excluding virtual environments, cache directories, compiled bytecode, and package-management artifacts that do not define application behavior.
+
+\subsection{Evidence sources}
+
+The analysis used five evidence categories:
+
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{Project documentation:} README, architecture notes, presentation material, environment examples, and package metadata.
+    \item \textbf{Source code:} Python modules under \texttt{src/prime}, including agent orchestration, CLI, schemas, LLM tools, PDF tools, financial extraction, RAG, plugins, sandboxing, Excel export, annotation, and sheets export.
+    \item \textbf{Skills and prompts:} Markdown files under \texttt{skills}, including Indian-context rules, IFRS/SEC context, ratio definitions, report format instructions, Excel schema guidance, and user plugins.
+    \item \textbf{Tests:} pytest files under \texttt{tests}, used to infer expected behavior and covered edge cases.
+    \item \textbf{Generated artifacts:} sample outputs under \texttt{data/outputs}, including extracted text, CSV tables, JSON financials, ratios, sandbox metrics, annotated PDFs, reports, and Excel workbooks.
+\end{enumerate}
+
+\subsection{Analytical procedure}
+
+The study proceeded in four stages. First, all project-owned files were indexed by directory and role. Second, class and function definitions were extracted from source modules to identify architectural boundaries. Third, tests were mapped to functional claims to distinguish implemented behavior from intended behavior. Fourth, relevant external sources were consulted for citations on RAG, Transformers, agentic LLM tool use, PDF extraction, software libraries, and financial-ratio analysis.
+
+\subsection{Scope and responsible uncertainty}
+
+The repository includes generated sample outputs, but it does not include a benchmark dataset with ground-truth labels for extraction accuracy, nor does it report precision, recall, latency, or cost metrics across multiple annual reports. Therefore, this paper does not infer statistical performance. Statements about correctness are limited to implementation behavior and test coverage visible in the inspected repository.

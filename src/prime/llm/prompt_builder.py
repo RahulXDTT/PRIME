@@ -106,3 +106,13 @@ def build_system_prompt(base_system: str, skills_text: str) -> str:
         f"{skills_text}\n"
         f"====================\n"
     )
+
+
+def build_prompt_from_template(template: str, values: dict[str, str]) -> str:
+    """
+    Simple template renderer that replaces {{key}} with values[key].
+    """
+    text = template
+    for key, value in values.items():
+        text = text.replace("{{" + key + "}}", str(value))
+    return text

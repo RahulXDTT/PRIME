@@ -1,0 +1,66 @@
+% Springer Nature research article template entry point.
+% Compile with the Springer Nature LaTeX class: sn-jnl.cls.
+% Recommended sequence: pdflatex main && bibtex main && pdflatex main && pdflatex main
+\documentclass[sn-mathphys-num]{sn-jnl}
+
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsthm}
+\usepackage{mathrsfs}
+\usepackage[title]{appendix}
+\usepackage{xcolor}
+\usepackage{textcomp}
+\usepackage{manyfoot}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,shapes.geometric,shapes.misc,calc,backgrounds,chains,matrix}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{ragged2e}
+\usepackage{enumitem}
+
+\jyear{2026}
+
+\theoremstyle{thmstyleone}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{thmstyletwo}
+\newtheorem{example}{Example}
+\newtheorem{remark}{Remark}
+\theoremstyle{thmstylethree}
+\newtheorem{definition}{Definition}
+
+\raggedbottom
+
+\begin{document}
+
+\title[PRIME: Offline-First Financial Report Intelligence]{PRIME: An Offline-First, Guardrailed Architecture for Financial Report Intelligence, Metrics Extraction, and Auditable Analysis}
+
+\author*[1]{\fnm{Rahul} \sur{Samajpati}}\email{rahul.223901526@muj.manipal.edu}
+\author[1]{\fnm{Divya} \sur{Thakur}}\email{divya.thakur@jaipur.manipal.edu}
+\affil*[1]{\orgdiv{Department of Computer Science and Engineering}, \orgname{Manipal University Jaipur (MU-Jaipur)}, \orgaddress{\city{Jaipur}, \state{Rajasthan}, \country{India}}}
+
+\abstract{Annual reports contain decision-critical financial statements, management discussion, statutory notes, and heterogeneous tables, but their PDF layout diversity makes reliable downstream analysis difficult. This paper presents PRIME---Processing Reports for Intelligence, Metrics \& Extraction---as an offline-first software architecture for extracting text and tables from annual-report PDFs, normalizing financial values, computing ratios, generating provenance-aware reports, producing spreadsheet models, and enforcing educational-use guardrails. The system combines deterministic PDF parsing, heuristic financial-line extraction, optional local large-language-model assistance through Ollama, retrieval-augmented question answering, sandboxed computation, plugin hooks, and Streamlit/CLI interfaces. Using a repository-level case-study methodology, we index the complete project structure, identify the data artifacts produced by each pipeline stage, and evaluate the current implementation against functional, auditability, extensibility, and compliance-oriented criteria. The analysis shows that PRIME is best understood as a hybrid document-intelligence pipeline rather than a pure generative system: generative components are bounded by deterministic schemas, source traceability, and regulatory refusal rules. The paper also identifies limitations in benchmark evaluation, extraction generalization, regulatory audit logging, and large-batch scalability, and proposes future work toward public benchmark datasets, asynchronous orchestration, richer provenance, and stronger policy enforcement.}
+
+\keywords{Financial document intelligence, annual reports, retrieval-augmented generation, PDF table extraction, financial ratio analysis, SEBI guardrails, offline LLM systems, auditability}
+
+\maketitle
+
+\input{sections/01_introduction}
+\input{sections/02_background}
+\input{sections/03_methodology}
+\input{sections/04_architecture}
+\input{sections/05_implementation}
+\input{sections/06_evaluation}
+\input{sections/07_discussion}
+\input{sections/08_conclusion}
+\input{sections/09_appendix}
+
+\bibliography{references}
+
+\end{document}

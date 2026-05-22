@@ -25,6 +25,8 @@ class PlanStep:
 class AgentConfig:
     run_sandbox: bool = True
     generate_excel: bool = False  # keep False until you want it on by default
+    use_ocr: bool = False
+    report_format: Optional[str] = None  # "indian" | "us_sec" | "ifrs" | None (auto-detect)
 
 
 @dataclass

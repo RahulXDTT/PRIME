@@ -20,6 +20,7 @@ def ollama_chat(
     model: Optional[str] = None,
     base_url: Optional[str] = None,
     timeout: int = 120,
+    response_format: Optional[str] = None,
 ) -> str:
     """
     Non-streaming chat. Waits for the full response.
@@ -35,6 +36,8 @@ def ollama_chat(
         "messages": messages,
         "stream": False,
     }
+    if response_format:
+        payload["format"] = response_format
 
     try:
         r = requests.post(url, json=payload, timeout=timeout)
@@ -60,6 +63,7 @@ def ollama_chat_stream(
     model: Optional[str] = None,
     base_url: Optional[str] = None,
     timeout: int = 120,
+    response_format: Optional[str] = None,
 ) -> Generator[str, None, None]:
     """
     Streaming chat. Yields token chunks as they arrive from Ollama.
@@ -75,6 +79,8 @@ def ollama_chat_stream(
         "messages": messages,
         "stream": True,
     }
+    if response_format:
+        payload["format"] = response_format
 
     try:
         r = requests.post(url, json=payload, timeout=timeout, stream=True)
